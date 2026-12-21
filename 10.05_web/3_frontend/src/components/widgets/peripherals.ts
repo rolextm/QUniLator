@@ -11,6 +11,7 @@ import {
   vcb01Disconnect,
 } from '../../lib/vcb01';
 import { Cap, DeviceWidget, PanelWidget } from './base';
+import { gt40Start, gt40Stop } from '../../lib/gt40';
 
 // An Ethernet interface: a LINK lamp for the installed card and an ACT lamp
 // that follows its traffic, over the host interface and address it carries.
@@ -131,5 +132,22 @@ export class Vcb01Widget extends DeviceWidget {
       <div class="card-body diskface">
         <div class="vcb01-screen"><canvas id="vcb01-canvas" ref=${cv} tabindex="0"></canvas></div>
         <div class="vcb01-hint">click to focus — keyboard & mouse drive the machine</div></div></div>`;
+  }
+}
+
+// VT11 vector CRT, independent of the QVSS bitmap display.
+export class Vt11Widget extends DeviceWidget {
+  render(): ComponentChildren {
+    useEffect(() => {
+      gt40Start();
+      return () => gt40Stop();
+    }, []);
+    return html`<div class="card diskcard vt11-widget">
+      ${this.head()}
+      <div class="card-body diskface">
+        <div class="vt11-screen"><canvas id="vt11-canvas" width="1024" height="1024"></canvas></div>
+        <div class="vcb01-hint">VT11 vector CRT · 1024 × 1024</div>
+      </div>
+    </div>`;
   }
 }

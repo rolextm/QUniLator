@@ -1798,3 +1798,8 @@ a.cat-entry-name:hover { color: var(--accent); }
 .sf-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
 /* a file held over the console, which dropping sends */
 .console-card.console-drop { outline: 2px dashed var(--accent); outline-offset: -2px; }
+
+/* GT40 vector CRT dashboard card */
+.vt11-widget { --vcb-w: 490px; }
+.vt11-screen { margin-top: 8px; width: var(--vcb-w); max-width: 100%; background: #000; border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+.vt11-screen canvas { display: block; width: 100%; height: auto; aspect-ratio: 1; background: #000; }

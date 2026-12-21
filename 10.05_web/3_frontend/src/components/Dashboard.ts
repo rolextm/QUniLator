@@ -327,16 +327,6 @@ function LogButton() {
 // A DEC VT100 on the same channel, in a window of its own. The page and the
 // emulator in it load only when it is opened. Each channel gets its own window,
 // so a second press brings that window forward.
-// Open the GT40 only when VT11 belongs to the running device set.
-function GT40Button() {
- const s = useStore();
- if (!s.devmodel.some((d) => d.name.toLowerCase() === 'vt11' && d.enabled)) return null;
- const open = () => {
-  const w = window.open('/gt40-mint-fullscreen-test/index.html?vt11=events', 'gt40_vt11', 'width=1100,height=850');
-  w?.focus();
- };
- return html`<button class="btn small" onClick=${open} title="Open GT40 display">GT40</button>`;
-}
 function VT100Button() {
   useStore();
   const path = consolePath();
@@ -390,7 +380,7 @@ function ConsoleCard() {
         onClick=${() => setTransfer({ direction: 'receive', file: null })}>Receive file</button>
       <${LogButton} />
       <${RecordButton} />
-      <${VT100Button} /> <${GT40Button} />
+      <${VT100Button} />
       <span class=${'disk-status ' + (live ? 'ok' : 'idle')}
         >${live ? src : 'disconnected'}</span>
     </div>

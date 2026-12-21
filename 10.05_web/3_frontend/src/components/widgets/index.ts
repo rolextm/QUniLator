@@ -17,7 +17,7 @@ import { MemoryWidget } from './memory';
 import { RomWidget } from './rom';
 import { VaxCpuWidget } from './cpuvax';
 import { DispRegWidget } from './dispreg';
-import { DhWidget, DzWidget, NetworkWidget, Vcb01Widget } from './peripherals';
+import { DhWidget, DzWidget, NetworkWidget, Vcb01Widget, Vt11Widget } from './peripherals';
 
 export type { Cells, WidgetOption, WidgetOpts } from './base';
 export { DeviceWidget } from './base';
@@ -36,6 +36,7 @@ const WIDGET_MODELS: Record<string, WidgetClass> = {
   RL01: RlWidget,
   RA81: Ra81Widget,
   VCB01: Vcb01Widget,
+ VT11: Vt11Widget,
   RX01: FloppyDriveWidget,
   RX02: FloppyDriveWidget,
   TS05: TapeWidget,
