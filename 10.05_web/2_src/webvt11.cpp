@@ -78,7 +78,10 @@ static void event_send_loop() {
  std::unique_lock<std::mutex> lock(event_mutex);
  event_cv.wait(lock, [] {return !event_running || event_pending;});
  if (!event_running) break;
- event_pending=false;
+ // Experimental 10 ms coalescing window; releases event_mutex while waiting.
+        event_cv.wait_for(lock, std::chrono::milliseconds(10), [] {return !event_running;});
+        if (!event_running) break;
+        event_pending=false;
  ++wakes;
  if (!event_has_clients.load()) continue;
    event_batches.flush();
