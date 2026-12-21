@@ -439,6 +439,14 @@ function DevRow({
           : null
       }
       ${
+ !sub && row.enabled && row.name.toLowerCase() === 'vt11'
+ ? html`<button class="btn small" title="Open GT40 display" onClick=${() => {
+ const w = window.open('/gt40-mint-fullscreen-test/index.html?vt11=events', 'gt40_vt11', 'width=1100,height=850');
+ w?.focus();
+ }}>GT40</button>`
+ : null
+ }
+ ${
         hasDetail
           ? html`<button class="btn small" onClick=${toggleOpen}>${open ? 'Hide' : 'Parameters'}</button>`
           : null
