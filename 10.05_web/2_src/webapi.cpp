@@ -62,6 +62,7 @@
 #include "webconsole_ext.hpp"
 #include "webrecordings.hpp"
 #include "webvcb01.hpp"
+#include "webvt11.hpp"
 #include "webstorage.hpp"
 #include "webconfigs.hpp"
 #include "websettings.hpp"
@@ -1572,6 +1573,7 @@ void webapi_register(struct mg_context *ctx) {
 	webrecordings_register(ctx);
 	webserial_register(ctx);
 	webvcb01_register(ctx);
+	webvt11_register(ctx);
 	// apply the persisted external-console setting (loaded by
 	// websettings_register) now that the bridge is up
 	external_console_c ec = websettings_external_console();
@@ -1583,6 +1585,7 @@ void webapi_shutdown(void) {
 	// first: a running test child holds the board claim, and its exit has to be
 	// seen before the claim socket goes down with the server
 	webselftest_shutdown();
+	webvt11_shutdown();
 	webvcb01_shutdown();
 	webserial_shutdown();
 	webconsole_ext_shutdown();

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QUniLator</title>
+<!-- Browsers that understand SVG icons take favicon.svg and scale it; the
+     rest fall back to the .ico. The manifest is fetched without credentials
+     unless it says otherwise, so behind the admin password it needs
+     crossorigin, or it comes back 401 and the icons never load. -->
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest" crossorigin="use-credentials">
+  <script type="module" crossorigin src="/gt40-mint-fullscreen-test/renderer-mint-fast.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-mMnk3by-.css">
+<style id="gt40-controls-css">
+.vt11-widget{grid-column:1/-1!important;justify-self:stretch!important;width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important}
+.vt11-widget .card-body{min-width:0!important;overflow-x:auto!important}
+.vt11-widget .vt11-screen{position:relative!important;width:var(--tube-px,1024px)!important;max-width:none!important;aspect-ratio:4/3!important;overflow:hidden!important;box-sizing:border-box!important}
+.vt11-widget .vt11-screen canvas{position:absolute!important;top:0!important;left:0!important;width:100%!important;height:auto!important;aspect-ratio:1!important;transform:translateY(-25%)!important;transform-origin:top left!important}
+.vt11-widget.vr17 .vt11-screen{aspect-ratio:1!important}
+.vt11-widget.vr17 .vt11-screen canvas{transform:none!important}
+.tube-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px 0}
+.tube-controls select{padding:6px}
+</style><style id="gt40-tube-size-style">
+.vt11-widget { --vcb-w: min(var(--gt40-tube-width, 490px), 100%) !important; }
+.vt11-screen { width: min(var(--gt40-tube-width, 490px), 100%) !important; }
+.gt40-tube-control { margin: 12px 0; display:flex; flex-wrap:wrap; align-items:center; gap:12px; }
+.gt40-tube-control input { width:min(260px,100%); accent-color:#45b86a; }
+</style><style id="tube-fullscreen-css">.vt11-widget:fullscreen{background:#000!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}.vt11-widget:fullscreen>:not(.card-body){display:none!important}.vt11-widget:fullscreen .card-body{background:#000!important;width:100%!important;height:100%!important;padding:0!important;margin:0!important;display:flex!important;align-items:center!important;justify-content:center!important;overflow:hidden!important}.vt11-widget:fullscreen .card-body>:not(.vt11-screen){display:none!important}.vt11-widget:fullscreen .vt11-screen{flex:none!important;background:#000!important;max-width:100vw!important;max-height:100vh!important;margin:auto!important}.vt11-widget:fullscreen .tube-controls{display:none!important}</style></head>
+<body>
+<div id="app"></div>
+<div class="toast-host" id="toasts"></div>
+<script id="gt40-controls-js">(()=>{
+let mode='VR14',zoom=1;
+try{mode=localStorage.getItem('tube-mode')==='VR17'?'VR17':'VR14';const z=Number(localStorage.getItem('tube-zoom'));if([1,2,3].includes(z))zoom=z}catch(e){}
+const apply=()=>{document.documentElement.style.setProperty('--tube-px',1024*zoom+'px');document.querySelectorAll('.vt11-widget').forEach(e=>e.classList.toggle('vr17',mode==='VR17'))};apply();
+const obs=new MutationObserver(()=>{const card=document.querySelector('.vt11-widget');if(!card)return;card.classList.toggle('vr17',mode==='VR17');if(card.querySelector('.tube-controls'))return;const screen=card.querySelector('.vt11-screen');if(!screen)return;
+const row=document.createElement('div');row.className='tube-controls';
+function select(label,items,value,change){const l=document.createElement('label');l.textContent=label+' ';const s=document.createElement('select');s.setAttribute('aria-label',label);for(const [v,t] of items){const o=document.createElement('option');o.value=v;o.textContent=t;s.append(o)}s.value=String(value);s.addEventListener('change',()=>change(s.value));l.append(s);row.append(l)}
+select('Röhre',[['VR14','VR14 · 1024 × 768'],['VR17','VR17 · 1024 × 1024']],mode,v=>{mode=v;try{localStorage.setItem('tube-mode',v)}catch(e){}apply()});
+select('Zoom',[[1,'1×'],[2,'2×'],[3,'3×']],zoom,v=>{zoom=Number(v);try{localStorage.setItem('tube-zoom',v)}catch(e){}apply()});
+screen.after(row)});obs.observe(document.body,{childList:true,subtree:true});})();</script><script>
+(()=>{
+'use strict';
+let socket=null,canvas=null,pressed=false,inside=false,last=null,lastSend=0;
+const status=document.createElement('div');
+status.id='lightpen-status';
+
+status.style.cssText='position:fixed;bottom:12px;right:12px;z-index:99999;background:#102030;color:#baffc9;padding:8px 12px;font:14px monospace;border:1px solid #6a9';
+document.body.appendChild(status);
+status.style.display=new URLSearchParams(location.search).get('lpdebug')==='1'?'block':'none';
+let connection='connecting';
+function showStatus(){status.textContent='Lightpen '+connection+' | '+(last?'X='+last.x+' Y='+last.y:'outside')+' | '+(pressed?'DOWN':'UP');}
+showStatus();
+const mode=()=>document.querySelector('.vt11-widget.vr17')?'VR17':'VR14';
+function coordinates(e){
+ const screen=canvas?.closest('.vt11-screen');if(!screen)return null;
+ const r=screen.getBoundingClientRect();if(!r.width||!r.height)return null;
+ const u=(e.clientX-r.left)/r.width,v=(e.clientY-r.top)/r.height;
+ if(u<0||u>=1||v<0||v>=1)return null;
+ const x=Math.min(1023,Math.floor(u*1024));
+ const y=mode()==='VR17'?1023-Math.floor(v*1024):767-Math.floor(v*768);
+ return {x,y};
+}
+function send(force=false){
+ if(!socket||socket.readyState!==WebSocket.OPEN)return;
+ const now=performance.now();if(!force&&now-lastSend<20)return;
+ lastSend=now;showStatus();
+ const p=last||{x:0,y:0};const enabled=inside&&!!last;
+ const b=new Uint8Array([76,80,(enabled?1:0)|(enabled&&pressed?2:0),p.x>>8,p.x&255,p.y>>8,p.y&255]);
+ socket.send(b);
+}
+function release(){pressed=false;inside=false;last=null;showStatus();send(true)}
+function connect(){
+ if(socket&&socket.readyState<=WebSocket.OPEN)return;
+ const protocol=location.protocol==='https:'?'wss:':'ws:';
+ socket=new WebSocket(protocol+'//'+location.host+'/ws/vt11-input');
+ socket.addEventListener('open',()=>{connection='connected';showStatus();send(true)});
+ socket.addEventListener('close',()=>{connection='disconnected';socket=null;pressed=false;showStatus();setTimeout(connect,1500)});
+ socket.addEventListener('error',()=>socket?.close());
+}
+function bind(c){
+ canvas=c;
+ c.addEventListener('pointermove',e=>{const p=coordinates(e);inside=!!p;last=p;send()});
+ c.addEventListener('pointerdown',e=>{if(e.button!==0)return;last=coordinates(e);inside=!!last;pressed=true;send(true)});
+ c.addEventListener('pointerup',e=>{if(e.button===0){pressed=false;send(true)}});
+ c.addEventListener('pointerleave',release);
+ c.addEventListener('pointercancel',release);
+ window.addEventListener('pointerup',e=>{if(e.button===0&&pressed){pressed=false;send(true)}});
+ window.addEventListener('blur',release);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)release()});
+ connect();
+}
+const observer=new MutationObserver(()=>{const c=document.querySelector('.vt11-widget .vt11-screen canvas');if(c&&c!==canvas)bind(c)});
+observer.observe(document.body,{childList:true,subtree:true});
+const initial=document.querySelector('.vt11-widget .vt11-screen canvas');
+if(initial)bind(initial);
+})();
+
+</script><script id="tube-fullscreen-js">(()=>{function add(){const card=document.querySelector('.vt11-widget');if(!card)return;const row=card.querySelector('.tube-controls');if(!row||row.querySelector('.tube-fullscreen-btn'))return;const b=document.createElement('button');b.type='button';b.className='tube-fullscreen-btn';b.textContent='Röhre Vollbild';b.addEventListener('click',()=>{if(document.fullscreenElement)document.exitFullscreen().catch(console.warn);else card.requestFullscreen().catch(console.warn)});row.append(b)}new MutationObserver(add).observe(document.body,{childList:true,subtree:true});add()})();</script></body>
+</html>

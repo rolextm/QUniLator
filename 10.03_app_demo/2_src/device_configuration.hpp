@@ -65,6 +65,7 @@
 #include "rk611.hpp"
 #include "ke11.hpp"
 #include "deuna.hpp"
+#include "vt11.hpp"
 #include "cpu20.hpp"
 #include "cpu34.hpp"
 #include "cpuvax.hpp"
@@ -89,6 +90,7 @@ public:
 	m9312_c *m9312;
 	ke11_c *KE11A;
 	deuna_c *DEUNA;
+	vt11_c *VT11;
 	// The emulated processor models. All three always exist and all three ship
 	// disabled: which processor a machine has - if any - is what a
 	// configuration says, and enabling one is what tells the board it is the
