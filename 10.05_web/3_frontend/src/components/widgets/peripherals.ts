@@ -1,6 +1,6 @@
 // The interface widgets: the network card, the serial mux and the video display.
 import { html } from '../../html';
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { Led } from '../common';
 import {
@@ -137,17 +137,28 @@ export class Vcb01Widget extends DeviceWidget {
 
 // VT11 vector CRT, independent of the QVSS bitmap display.
 export class Vt11Widget extends DeviceWidget {
-  render(): ComponentChildren {
-    useEffect(() => {
-      gt40Start();
-      return () => gt40Stop();
-    }, []);
-    return html`<div class="card diskcard vt11-widget">
-      ${this.head()}
-      <div class="card-body diskface">
-        <div class="vt11-screen"><canvas id="vt11-canvas" width="1024" height="1024"></canvas></div>
-        <div class="vcb01-hint">VT11 vector CRT · 1024 × 1024</div>
-      </div>
-    </div>`;
-  }
+ render(): ComponentChildren {
+  const card = useRef<HTMLDivElement | null>(null);
+  const [mode, setMode] = useState<'VR14' | 'VR17'>(() => {
+   try { return localStorage.getItem('tube-mode') === 'VR17' ? 'VR17' : 'VR14'; } catch { return 'VR14'; }
+  });
+  const [zoom, setZoom] = useState<number>(() => {
+   try { const n = Number(localStorage.getItem('tube-zoom')); return [1,2,3].includes(n) ? n : 1; } catch { return 1; }
+  });
+  useEffect(() => { gt40Start(); return () => gt40Stop(); }, []);
+  const changeMode = (v: string) => { const next = v === 'VR17' ? 'VR17' : 'VR14'; setMode(next); try { localStorage.setItem('tube-mode', next); } catch {} };
+  const changeZoom = (v: string) => { const n = Number(v); if (![1,2,3].includes(n)) return; setZoom(n); try { localStorage.setItem('tube-zoom', String(n)); } catch {} };
+  const fullscreen = () => { if (document.fullscreenElement) document.exitFullscreen().catch(console.warn); else card.current?.requestFullscreen().catch(console.warn); };
+  return html`<div ref=${card} class=${'card diskcard vt11-widget' + (mode === 'VR17' ? ' vr17' : '')} style=${{'--tube-px': (1024 * zoom) + 'px'}}>
+   ${this.head()}
+   <div class="card-body diskface">
+    <div class="vt11-screen"><canvas id="vt11-canvas" width="1024" height="1024"></canvas></div>
+    <div class="tube-controls">
+     <label>Tube <select aria-label="Tube" value=${mode} onChange=${(e: Event) => changeMode((e.target as HTMLSelectElement).value)}><option value="VR14">VR14 · 1024 × 768</option><option value="VR17">VR17 · 1024 × 1024</option></select></label>
+     <label>Zoom <select aria-label="Zoom" value=${zoom} onChange=${(e: Event) => changeZoom((e.target as HTMLSelectElement).value)}><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+     <button type="button" class="btn small" onClick=${fullscreen}>Fullscreen</button>
+    </div>
+   </div>
+  </div>`;
+ }
 }
