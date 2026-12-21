@@ -12,6 +12,7 @@ import {
 } from '../../lib/vcb01';
 import { Cap, DeviceWidget, PanelWidget } from './base';
 import { gt40Start, gt40Stop } from '../../lib/gt40';
+import { attachGT40Lightpen } from '../../lib/gt40_lightpen';
 
 // An Ethernet interface: a LINK lamp for the installed card and an ACT lamp
 // that follows its traffic, over the host interface and address it carries.
@@ -145,7 +146,7 @@ export class Vt11Widget extends DeviceWidget {
   const [zoom, setZoom] = useState<number>(() => {
    try { const n = Number(localStorage.getItem('tube-zoom')); return [1,2,3].includes(n) ? n : 1; } catch { return 1; }
   });
-  useEffect(() => { gt40Start(); return () => gt40Stop(); }, []);
+  useEffect(() => { gt40Start(); const canvas=document.getElementById('vt11-canvas') as HTMLCanvasElement | null; const detach=canvas ? attachGT40Lightpen(canvas) : () => {}; return () => {detach();gt40Stop()}; }, []);
   const changeMode = (v: string) => { const next = v === 'VR17' ? 'VR17' : 'VR14'; setMode(next); try { localStorage.setItem('tube-mode', next); } catch {} };
   const changeZoom = (v: string) => { const n = Number(v); if (![1,2,3].includes(n)) return; setZoom(n); try { localStorage.setItem('tube-zoom', String(n)); } catch {} };
   const fullscreen = () => { if (document.fullscreenElement) document.exitFullscreen().catch(console.warn); else card.current?.requestFullscreen().catch(console.warn); };
