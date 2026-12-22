@@ -38,16 +38,17 @@ static bool event_pending=false;
 static std::mutex event_clients_mutex;
 static std::atomic<bool> event_has_clients{false};
 static vt11events::OrderedQueue event_batches(64,4096);
-static thread_local std::vector<vt11events::Point> local_points;
+static thread_local vt11events::Encoder local_points;
 static void flush_local_points() {
  if(local_points.empty())return;
  bool notify=false;
  {
   std::lock_guard<std::mutex> lock(event_mutex);
   if(event_has_clients.load()) {
-   event_batches.points(local_points.data(),local_points.size());
+   local_points.finish();
+   event_batches.append(local_points);
+   notify=!event_pending; // wake the sender only once per batch
    event_pending=true;
-   notify=true;
   }
   local_points.clear();
  }
@@ -145,19 +146,22 @@ static void event_send_loop() {
 
 void webvt11_event_dpc_begin(bool resume) {
  flush_local_points();
+ bool notify=false;
  {
   std::lock_guard<std::mutex> lock(event_mutex);
   if(!event_has_clients.load())return;
   if(resume)event_batches.resume();
   else event_batches.start();
+  notify=!event_pending;
   event_pending=true;
  }
- event_cv.notify_one();
+ if(notify)event_cv.notify_one();
 }
 extern "C" void vt11_event_point(unsigned x,unsigned y,unsigned intensity) {
  if(!event_has_clients.load()) return;
- local_points.push_back({uint16_t(x),uint16_t(y),uint8_t(intensity)});
- if(local_points.size()>=4096) flush_local_points();
+ if(x>=1024 || y>=1024 || intensity<1 || intensity>7) return;
+ local_points.add(x,y,intensity);
+ if(local_points.count()>=1024) flush_local_points();
 }
 #ifdef VTE2_TEST_INJECT_OVERFLOW
 extern "C" void vte2_test_inject_overflow(void) {

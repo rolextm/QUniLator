@@ -60,7 +60,7 @@ private:
 
     void service_interrupts(void);
     uint16_t dma_word = 0;
- uint16_t prefetch_words[4] = {};
+ uint16_t prefetch_words[8] = {};
  uint32_t prefetch_start = 0;
  unsigned prefetch_count = 0;
  unsigned diag_used_mask = 0;
@@ -80,6 +80,7 @@ private:
  std::atomic<uint64_t> prefetch_fallbacks{0};
  std::atomic<uint64_t> prefetch_dma_failures{0};
  void prefetch_invalidate(void) {
+#ifdef VT11_DIAG
   if(prefetch_count) {
    unsigned used=0;
    for(unsigned i=0;i<prefetch_count;i++)used+=(diag_used_mask>>i)&1u;
@@ -89,7 +90,9 @@ private:
    if(used==prefetch_count)diag_blocks_full.fetch_add(1,std::memory_order_relaxed);
   }
   diag_used_mask=0;
-  prefetch_count=0;
+
+#endif
+ prefetch_count=0;
  }
 
     std::mutex dma_lifecycle_mutex;

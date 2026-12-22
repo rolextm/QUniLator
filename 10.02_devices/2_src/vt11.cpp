@@ -25,6 +25,11 @@ extern "C" {
 
 static vt11_c *active_vt11 = nullptr;
 
+// Display words per worker pass; build with -DVT11_BLOCK_WORDS=1 to compare.
+#ifndef VT11_BLOCK_WORDS
+#define VT11_BLOCK_WORDS 16
+#endif
+
 vt11_c::vt11_c() : qunibusdevice_c() {
     set_workers_count(1);
     name.value = "vt11";
@@ -229,16 +234,22 @@ bool vt11_c::fetch_word(uint32_t addr, uint16_t *word) {
  if (!word || shutdown_requested || dma_fault || (addr & 1)) return false;
  if (addr <= 0177777 && addr >= 0160000) addr |= 0600000;
  if (addr > 0777777) return false;
+ #ifdef VT11_DIAG
  diag_fetches.fetch_add(1, std::memory_order_relaxed);
+#endif
  bool cache_hit = prefetch_count && addr >= prefetch_start &&
         (addr - prefetch_start) / 2 < prefetch_count &&
         !((addr - prefetch_start) & 1);
-    if (cache_hit) prefetch_cache_hits.fetch_add(1, std::memory_order_relaxed);
+    #ifdef VT11_DIAG
+ if (cache_hit) prefetch_cache_hits.fetch_add(1, std::memory_order_relaxed);
+#endif
+ #ifdef VT11_DIAG
  if(cache_hit)diag_used_mask |= 1u<<((addr-prefetch_start)/2);
+#endif
     if (!cache_hit) {
   prefetch_invalidate();
   unsigned count = (unsigned)((01000000u - addr) / 2);
-  if (count > 4) count = 4;
+  if (count > 8) count = 8;
   // Do not speculate across the 16-bit I/O-page relocation boundary.
   if (addr < 0160000 && addr + 2 * count > 0160000)
    count = (0160000 - addr) / 2;
@@ -248,13 +259,16 @@ bool vt11_c::fetch_word(uint32_t addr, uint16_t *word) {
    count = (0760000 - addr) / 2;
   if (!count) return false;
   dma_request.set_priority_slot(priority_slot.value);
+#ifdef VT11_DIAG
   struct timespec diag_cpu_start{}, diag_cpu_end{};
  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &diag_cpu_start);
  struct timespec diag_wall_start{};
  clock_gettime(CLOCK_MONOTONIC, &diag_wall_start);
  auto diag_dma_start = std::chrono::steady_clock::now();
+#endif
  qunibusadapter->DMA(dma_request, true, QUNIBUS_CYCLE_DATI,
                       addr, prefetch_words, count, 100);
+#ifdef VT11_DIAG
  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &diag_cpu_end);
  int64_t diag_cpu_ns = (int64_t)(diag_cpu_end.tv_sec-diag_cpu_start.tv_sec)*1000000000LL + (diag_cpu_end.tv_nsec-diag_cpu_start.tv_nsec);
  uint64_t diag_cpu_us = diag_cpu_ns>0 ? (uint64_t)diag_cpu_ns/1000 : 0;
@@ -285,11 +299,14 @@ bool vt11_c::fetch_word(uint32_t addr, uint16_t *word) {
  uint64_t oldmax=diag_dma_max_us.load(std::memory_order_relaxed);
  while(oldmax<diag_us && !diag_dma_max_us.compare_exchange_weak(
   oldmax,diag_us,std::memory_order_relaxed)) {}
+#endif
   if (!dma_request.success) {
             // A speculative word may fail even when the requested word exists.
             // Never reuse a DMA request still owned by the PRU.
             prefetch_invalidate();
-            prefetch_dma_failures.fetch_add(1, std::memory_order_relaxed);
+            #ifdef VT11_DIAG
+ prefetch_dma_failures.fetch_add(1, std::memory_order_relaxed);
+#endif
         // Series adapter: a failed DMA may still own its request and buffer.
  // Never retry or reuse until the adapter has safely retired it.
  if (!qunibusadapter->dma_request_abandon(dma_request)) {
@@ -300,10 +317,14 @@ bool vt11_c::fetch_word(uint32_t addr, uint16_t *word) {
             dma_fault = true;
             return false;
         }
-        if (count > 1) prefetch_blocks_ok.fetch_add(1, std::memory_order_relaxed);
+        #ifdef VT11_DIAG
+ if (count > 1) prefetch_blocks_ok.fetch_add(1, std::memory_order_relaxed);
+#endif
         prefetch_start = addr;
         prefetch_count = count;
+ #ifdef VT11_DIAG
  diag_used_mask=1u;
+#endif
  }
  *word = prefetch_words[(addr - prefetch_start) / 2];
  return true;
@@ -323,10 +344,15 @@ void vt11_c::worker(unsigned instance) {
     // SIMH's global state belongs exclusively to this worker.
     processor_running = false;
  auto last_frame_tick = std::chrono::steady_clock::now();
+#ifdef VT11_DIAG
  auto diag_last = std::chrono::steady_clock::now();
  uint64_t diag_cycles=0,diag_cycle_us=0;
  uint64_t prev_fetch=0,prev_hits=0,prev_dma=0,prev_dma_us=0,prev_fail=0;
+#endif
     internal_test_ready.store(false);
+#ifdef WEBUI
+    long long event_flush_us = 0;
+#endif
     while (!workers_terminate) {
 #ifdef WEBUI
   { const auto pen=webvt11_pen_snapshot();
@@ -409,13 +435,26 @@ void vt11_c::worker(unsigned instance) {
  bool display_list_completed = false;
  if (processor_running && !shutdown_requested && !init_asserted && !dma_fault) {
             std::lock_guard<std::mutex> frame_lock(framebuffer_mutex);
+#ifdef VT11_DIAG
             auto diag_cycle_start=std::chrono::steady_clock::now();
- processor_running = vt11_cycle((int)(frame_elapsed > 0 ? frame_elapsed : 1), 0) != 0;
- ++diag_cycles;
+#endif
+ // Run several display words per housekeeping pass. Leave the block early
+ // for a new interrupt, a fault, reset or shutdown.
+ const unsigned irq_before = irq_state.mask();
+ int cycle_us = (int)(frame_elapsed > 0 ? frame_elapsed : 1);
+ for (unsigned n = 0; n < VT11_BLOCK_WORDS && processor_running; ++n) {
+  processor_running = vt11_cycle(cycle_us, 0) != 0;
+  cycle_us = 0; // count the elapsed time only once
+#ifdef VT11_DIAG
+  ++diag_cycles;
+#endif
+  if (irq_state.mask() != irq_before || dma_fault || pending_reset.load() ||
+      init_asserted || shutdown_requested.load())
+   break;
+ }
+#ifdef VT11_DIAG
  diag_cycle_us += (uint64_t)std::chrono::duration_cast<std::chrono::microseconds>(
   std::chrono::steady_clock::now()-diag_cycle_start).count();
-#ifdef WEBUI
- vt11_event_flush();
 #endif
  display_list_completed = !processor_running;
  if (display_list_completed) {
@@ -426,6 +465,15 @@ void vt11_c::worker(unsigned instance) {
  test_cycle_active.store(false);
             processor_running = false;
         }
+#ifdef WEBUI
+        // Hand points to the sender at most every 5 ms (and when drawing
+        // stops). A DJMP loop never stops, hence the time limit.
+        event_flush_us += frame_elapsed;
+        if (!processor_running || event_flush_us >= 5000) {
+            vt11_event_flush();
+            event_flush_us = 0;
+        }
+#endif
         // Serialize register publication with uninstall(), which removes
         // the PRU register mapping after taking dma_lifecycle_mutex.
         {
@@ -444,6 +492,7 @@ void vt11_c::worker(unsigned instance) {
 
         if (!init_asserted && !pending_reset)
             service_interrupts();
+#ifdef VT11_DIAG
  auto diag_now=std::chrono::steady_clock::now();
  if(diag_now-diag_last>=std::chrono::seconds(10)) {
   auto fetch=diag_fetches.load(std::memory_order_relaxed);
@@ -487,6 +536,7 @@ void vt11_c::worker(unsigned instance) {
  prev_fetch=fetch;prev_hits=hits;prev_dma=dma;prev_dma_us=dus;prev_fail=fail;
   diag_slow_logged.store(0,std::memory_order_relaxed); diag_cycles=0;diag_cycle_us=0;diag_last=diag_now;
  }
+#endif
  // VT11_TURBO_TEST: shorter wait only during experimental drawing.
  if (processor_running && !dma_fault &&
      !shutdown_requested && !init_asserted)

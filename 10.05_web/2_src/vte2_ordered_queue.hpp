@@ -35,24 +35,33 @@ public:
  void point(unsigned x,unsigned y,unsigned intensity) {
   if(!valid_ || !generation_)return;
   if(x>=1024 || y>=1024 || intensity<1 || intensity>7)return;
-  pending_.push_back({uint16_t(x),uint16_t(y),uint8_t(intensity)});
-  if(pending_.size()>=batch_)flush();
+  pending_.add(x,y,intensity);
+  if(pending_.count()>=batch_)flush();
  }
  void points(const Point *data, size_t count) {
   if(!valid_ || !generation_ || !data)return;
   for(size_t i=0;i<count;++i) {
    const Point &p=data[i];
    if(p.x>=1024 || p.y>=1024 || p.intensity<1 || p.intensity>7)continue;
-   pending_.push_back(p);
-   if(pending_.size()>=batch_)flush();
+   pending_.add(p.x,p.y,p.intensity);
+   if(pending_.count()>=batch_)flush();
    if(!valid_)break;
   }
  }
+ // Take over an already encoded, finished chunk (at most batch_ points).
+ void append(const Encoder &chunk) {
+  if(!valid_ || !generation_ || chunk.empty())return;
+  if(pending_.count()+chunk.count()>batch_)flush();
+  if(!valid_)return;
+  pending_.append(chunk);
+  if(pending_.count()>=batch_)flush();
+ }
  void flush() {
   if(!valid_ || pending_.empty())return;
-  auto payload=encode(pending_);
+  pending_.finish();
+  auto packet=vt11packet::pack(vt11packet::POINTS,generation_,sequence_++,pending_.bytes());
   pending_.clear();
-  enqueue(vt11packet::pack(vt11packet::POINTS,generation_,sequence_++,payload));
+  enqueue(std::move(packet));
  }
  bool take(std::vector<uint8_t>& out) {
   if(!valid_ || queue_.empty())return false;
@@ -70,7 +79,7 @@ private:
  size_t limit_,batch_;
  uint32_t generation_=0,sequence_=0;
  bool valid_=true;
- std::vector<Point> pending_;
+ Encoder pending_;
  std::deque<std::vector<uint8_t>> queue_;
 };
 }
