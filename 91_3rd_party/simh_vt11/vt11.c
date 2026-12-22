@@ -577,7 +577,7 @@ static unsigned char refresh_rate = 0;  /* 2 bits:
                                            10 => 40 fps (VS60)
                                            11 => external sync (VS60) */
 
-#if 0   /* this is accurate in simulated "real" time */
+#if 1 /* this is accurate in simulated "real" time */
 #define BLINK_COUNT 266                 /* 266 milliseconds */
 #else   /* this looks better in actual real time (adjust for your host speed) */
 #define BLINK_COUNT 67                  /* 67 milliseconds */
@@ -3071,7 +3071,7 @@ vt11_cycle(int us, int slowdown)
 
     new_msec = (usec += us) / 1000;
 
-    if (msec / BLINK_COUNT != new_msec / BLINK_COUNT)
+    if (((new_msec / BLINK_COUNT) - (msec / BLINK_COUNT)) & 1)
         blink_off = !blink_off;
 
     /* if awaiting sync, look for next frame start */

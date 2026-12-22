@@ -353,6 +353,7 @@ void vt11_c::worker(unsigned instance) {
 #ifdef WEBUI
     long long event_flush_us = 0;
 #endif
+long long vt_time_us = 0;
     while (!workers_terminate) {
 #ifdef WEBUI
   { const auto pen=webvt11_pen_snapshot();
@@ -432,6 +433,8 @@ void vt11_c::worker(unsigned instance) {
  last_frame_tick = frame_now;
  if (frame_elapsed < 0) frame_elapsed = 0;
  if (frame_elapsed > 1000000) frame_elapsed = 1000000;
+vt_time_us += frame_elapsed;
+if (vt_time_us > 1000000) vt_time_us = 1000000;
  bool display_list_completed = false;
  if (processor_running && !shutdown_requested && !init_asserted && !dma_fault) {
             std::lock_guard<std::mutex> frame_lock(framebuffer_mutex);
@@ -441,7 +444,8 @@ void vt11_c::worker(unsigned instance) {
  // Run several display words per housekeeping pass. Leave the block early
  // for a new interrupt, a fault, reset or shutdown.
  const unsigned irq_before = irq_state.mask();
- int cycle_us = (int)(frame_elapsed > 0 ? frame_elapsed : 1);
+ int cycle_us = (int)(vt_time_us > 0 ? vt_time_us : 1);
+vt_time_us = 0;
  for (unsigned n = 0; n < VT11_BLOCK_WORDS && processor_running; ++n) {
   processor_running = vt11_cycle(cycle_us, 0) != 0;
   cycle_us = 0; // count the elapsed time only once
