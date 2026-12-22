@@ -77,7 +77,7 @@ extern enum display_type vt11_display;  /* DIS_VR{14,17,48} */
  * before calling any function named vt11_* (other than vt11_reset()).
  */
 #ifndef PIX_SCALE
-#define PIX_SCALE RES_HALF              /* default display scale factor */
+#define PIX_SCALE RES_FULL              /* default display scale factor */
 #endif
 extern int vt11_scale;                  /* RES_{FULL,HALF,QUARTER,EIGHTH} */
 /*
