@@ -39,8 +39,10 @@ elif [ ! -d "$FRONTEND/dist" ]; then
     echo "no $FRONTEND/dist and no npm to build it -" >&2
     echo "run 'npm ci && npm run build' in $FRONTEND first" >&2
     exit 1
+else
+    # Refresh static public assets when npm is unavailable.
+    cp -a "$FRONTEND/public/." "$FRONTEND/dist/"
 fi
-
 # What tree this package was built from. A released board finds its sources by
 # the tag of the version it carries, but between releases there is no tag, and
 # the version alone then names nothing - which is what qunilator-devkit on the
