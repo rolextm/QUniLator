@@ -226,8 +226,8 @@ FROM --platform=linux/amd64 debian:bookworm-slim
 ARG CGT_VERSION
 RUN dpkg --add-architecture i386 && apt-get update \
     && apt-get install -y --no-install-recommends make curl ca-certificates libc6:i386 \
-    && curl -sLo /tmp/cgt.bin \
-        "https://software-dl.ti.com/codegen/esd/cgt_public_sw/PRU/${CGT_VERSION}/ti_cgt_pru_${CGT_VERSION}_linux_installer_x86.bin" \
+    && curl --fail -sSLo /tmp/cgt.bin \
+        "https://dr-download.ti.com/software-development/ide-configuration-compiler-or-debugger/MD-FaNNGkDH7s/${CGT_VERSION}/ti_cgt_pru_${CGT_VERSION}_linux_installer_x86.bin" \
     && chmod +x /tmp/cgt.bin \
     && /tmp/cgt.bin --prefix /opt/ti --mode unattended \
     && rm /tmp/cgt.bin && rm -rf /var/lib/apt/lists/*

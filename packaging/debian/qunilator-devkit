@@ -55,7 +55,7 @@ BUILD_REF_FILE=/usr/share/qunilator/build-ref
 PRU_CGT_VERSION=2.3.1
 PRU_CGT_DIR=/usr/share/ti/cgt-pru
 PRU_CGT_INSTALLER=ti_cgt_pru_${PRU_CGT_VERSION}_armlinuxa8hf_busybox_installer.sh
-PRU_CGT_URL=https://software-dl.ti.com/codegen/esd/cgt_public_sw/PRU/${PRU_CGT_VERSION}/${PRU_CGT_INSTALLER}
+PRU_CGT_URL=https://dr-download.ti.com/software-development/ide-configuration-compiler-or-debugger/MD-FaNNGkDH7s/${PRU_CGT_VERSION}/${PRU_CGT_INSTALLER}
 
 # What a build of the emulator needs beyond the appliance's own dependencies:
 # the C++ compiler and make, the Sun RPC library the blinkenlight API client
