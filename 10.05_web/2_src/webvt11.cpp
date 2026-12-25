@@ -74,6 +74,20 @@ static bool vte2_metrics_enabled() {
     const char *value = std::getenv("QUNILATOR_VTE2_DEBUG");
     return value && std::string(value) == "1";
 }
+// A client can only start drawing at a FRAME_BEGIN, and a looping display list
+// gives no further START. So the sender begins a new generation for a client that
+// fell behind. Displays that are in step keep their phosphor through it.
+static void resync_waiting_clients() {
+ std::lock_guard<std::mutex> event_lock(event_mutex);
+ std::lock_guard<std::mutex> client_lock(event_clients_mutex);
+ for (const auto &entry : event_clients) {
+  // An older joined_generation means a newer FRAME_BEGIN is already queued.
+  if (!entry.second.synced && entry.second.joined_generation>=event_batches.generation()) {
+   event_batches.start();
+   return;
+  }
+ }
+}
 static void event_send_loop() {
  auto diag_last=std::chrono::steady_clock::now();
  uint64_t wakes=0,sent=0,bytes=0,backpressure=0,errors=0,overflows=0;
@@ -137,6 +151,7 @@ static void event_send_loop() {
  }
    event_has_clients.store(!event_clients.empty());
  }
+ resync_waiting_clients();
  auto now=std::chrono::steady_clock::now();
  if(now-diag_last>=std::chrono::seconds(10)){
   if (vte2_metrics_enabled()) fprintf(stderr,"VTE2_METRICS10 wakes=%llu sent=%llu bytes=%llu backpressure=%llu errors=%llu overflow=%llu queue_max=%zu\n",
@@ -183,6 +198,11 @@ static void event_ready(mg_connection *c,void *) {
  std::lock_guard<std::mutex> client_lock(event_clients_mutex);
  event_clients.emplace(c,EventClientState{false,event_batches.generation()});
  event_has_clients.store(true);
+ // The picture may come from a display list that was started long ago, so the
+ // new client gets a generation to join.
+ event_batches.start();
+ event_pending=true;
+ event_cv.notify_one();
 }
 static int pen_input_data(mg_connection *conn,int opcode,char *data,size_t len,void *) {
     if ((opcode & 0x0f) == MG_WEBSOCKET_OPCODE_BINARY) {

@@ -2174,7 +2174,7 @@ POINTS payload opcodes:
 
 Direction indices 0..7 correspond to `(dx,dy)` = `(-1,-1)`, `(0,-1)`, `(1,-1)`, `(-1,0)`, `(1,0)`, `(-1,1)`, `(0,1)`, `(1,1)`. Deltas and runs inherit the preceding point's intensity. Coordinates are 0..1023; transmitted intensities are 1..7. The browser maintains a 1024 by 1024 phosphor buffer, while VR14 and VR17 select different visible tube areas.
 
-A new subscriber waits for a subsequent FRAME_BEGIN rather than interpreting an incomplete generation. If a client falls behind, the sender can drop that generation and resume at a newer FRAME_BEGIN. This is a display event stream, not a snapshot API.
+A FRAME_BEGIN opens the stream of every new subscriber, whether or not the guest writes a START. If a client falls behind, the sender drops the rest of that generation for it and begins a new one, which it joins. All subscribers receive the new FRAME_BEGIN; a display keeps its phosphor through it. This is a display event stream, not a snapshot API.
 
 ### `/ws/vt11-input`
 

@@ -173,6 +173,12 @@ $CXX -std=c++11 -Wall -Wextra -I "$STUBS" -I "$WEB" -I "$BASE" -I "$COMMON" \
 	"$OUT/civetweb.o" \
 	-lpthread -o "$OUT/upload_test"
 
+# The VT11 display stream, with civetweb's WebSocket calls stubbed in the test.
+$CXX -std=c++11 -Wall -Wextra -I "$WEB" -I "$CIVET" \
+	"$TOOLS/vt11_stream_test.cpp" \
+	"$WEB/webvt11.cpp" \
+	-lpthread -o "$OUT/vt11_stream_test"
+
 "$OUT/config_test"
 "$OUT/auth_test"
 "$OUT/seed_test"
@@ -187,3 +193,4 @@ $CXX -std=c++11 -Wall -Wextra -I "$STUBS" -I "$WEB" -I "$BASE" -I "$COMMON" \
 "$OUT/cow_image_test"
 "$OUT/vhd_image_test"
 "$OUT/upload_test"
+"$OUT/vt11_stream_test"
