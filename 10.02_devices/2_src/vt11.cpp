@@ -37,7 +37,9 @@ vt11_c::vt11_c() : qunibusdevice_c() {
     log_label = "vt11";
     // VT11 register block: 0772000-0772007 (octal).
     // Vector base 0320 matches SIMH Lunar Lander; configurable for other software.
-    set_default_bus_params(0772000, 20, 0320, 4);
+    // Slot 27 is free among the UNIBUS devices, and behind the disk and tape
+    // controllers, whose transfers go ahead of the continuous display fetches.
+    set_default_bus_params(0772000, 27, 0320, 4);
     dma_request.set_priority_slot(priority_slot.value);
     irq_request.set_priority_slot(priority_slot.value);
     irq_request.set_level(4);
@@ -216,6 +218,11 @@ bool vt11_c::on_param_changed(parameter_c *param) {
    ERROR("VT11 enable/disable refused: the PRU still holds a DMA transfer");
    return false;
   }
+ }
+ // The requests carry the slot that installing checks for collisions.
+ if (param == &priority_slot) {
+  dma_request.set_priority_slot(priority_slot.new_value);
+  irq_request.set_priority_slot(priority_slot.new_value);
  }
  return qunibusdevice_c::on_param_changed(param);
 }
