@@ -270,6 +270,7 @@ bool vt11_c::fetch_word(uint32_t addr, uint16_t *word) {
    count = (0760000 - addr) / 2;
   if (!count) return false;
   dma_request.set_priority_slot(priority_slot.value);
+  for (;;) {
 #ifdef VT11_DIAG
   struct timespec diag_cpu_start{}, diag_cpu_end{};
  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &diag_cpu_start);
@@ -311,8 +312,13 @@ bool vt11_c::fetch_word(uint32_t addr, uint16_t *word) {
  while(oldmax<diag_us && !diag_dma_max_us.compare_exchange_weak(
   oldmax,diag_us,std::memory_order_relaxed)) {}
 #endif
+  // A block may run past the end of memory while the requested word exists,
+  // so the word is fetched by itself before its absence counts as a fault.
+  if (dma_request.success || count == 1 || !dma_request.complete.load())
+   break;
+  count = 1;
+  }
   if (!dma_request.success) {
-            // A speculative word may fail even when the requested word exists.
             // Never reuse a DMA request still owned by the PRU.
             prefetch_invalidate();
             #ifdef VT11_DIAG
