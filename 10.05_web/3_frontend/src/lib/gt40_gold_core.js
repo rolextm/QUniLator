@@ -59,19 +59,28 @@ class VTE2Receiver {
     this.pixels.fill(0);
     this.pointPresent.fill(0);
   }
-  isValid() { return this.valid; }
+  isValid() {
+    return this.valid;
+  }
   feed(packet) {
     const resync = (reason) => {
       this.valid = false;
       throw new Error("VTE2_RESYNC_REQUIRED: " + reason);
     };
-    if (packet.length < 17 || VTE2_MAGIC.some((byte, index) => packet[index] !== byte)) resync("header");
+    if (packet.length < 17 || VTE2_MAGIC.some((byte, index) => packet[index] !== byte))
+      resync("header");
     const header = new DataView(packet.buffer, packet.byteOffset, packet.byteLength);
     const type = packet[4];
     const generation = header.getUint32(5, false);
     const sequence = header.getUint32(9, false);
     const payloadLength = header.getUint32(13, false);
-    if (type < 1 || type > 3 || payloadLength !== packet.length - 17 || (type !== 2 && payloadLength !== 0)) resync("packet format");
+    if (
+      type < 1 ||
+      type > 3 ||
+      payloadLength !== packet.length - 17 ||
+      (type !== 2 && payloadLength !== 0)
+    )
+      resync("packet format");
     if (type === 1) {
       if (sequence !== 0 || generation <= this.generation) resync("invalid FRAME_BEGIN");
       this.pixels.fill(0);
@@ -81,14 +90,19 @@ class VTE2Receiver {
       this.valid = true;
       return;
     }
-    if (!this.valid || generation !== this.generation || sequence !== this.nextSequence) resync("sequence");
+    if (!this.valid || generation !== this.generation || sequence !== this.nextSequence)
+      resync("sequence");
     if (type === 2) {
       let points;
-      try { points = decodePoints(packet.subarray(17)); }
-      catch { resync("point payload"); }
+      try {
+        points = decodePoints(packet.subarray(17));
+      } catch {
+        resync("point payload");
+      }
       for (const { x, y, intensity } of points) {
         const index = (1023 - y) * 1024 + x;
-        if (this.pointPresent[index] === 0 || this.pixels[index] < intensity) this.pixels[index] = intensity;
+        if (this.pointPresent[index] === 0 || this.pixels[index] < intensity)
+          this.pixels[index] = intensity;
         this.pointPresent[index] = 1;
       }
     }
@@ -101,7 +115,7 @@ const SCREEN_SIZE = 1024,
   PHOSPHOR_HALF_LIFE_MS = 150,
   HOLD_PHOSPHOR = new URLSearchParams(window.location.search).get("vt11Hold") === "1";
 // Sparse phosphor renderer. VR14/VR17 cropping and zoom are handled by the widget.
-class ql {
+class GT40Renderer {
   constructor() {
     this.receiver = new VTE2Receiver();
     this.phosphor = new Float32Array(SCREEN_SIZE * SCREEN_SIZE);
@@ -155,7 +169,7 @@ class ql {
         console.info("VT11_RENDER_PROFILE", {
           fps: +((this.profileFrames * 1000) / interval).toFixed(1),
           avgMs: +(this.profileTotal / this.profileFrames).toFixed(2),
-          maxMs: +this.profileMax.toFixed(2),
+          maxMs: +this.profileMax.toFixed(2)
         });
         this.profileStart = performance.now();
         this.profileFrames = 0;
@@ -226,4 +240,4 @@ class ql {
     }
   }
 }
-export { ql };
+export { GT40Renderer };

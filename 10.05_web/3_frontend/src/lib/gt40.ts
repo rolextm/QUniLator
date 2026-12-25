@@ -1,7 +1,7 @@
 // Dashboard lifecycle adapter for the unchanged GT40 GOLD CRT.
-import { ql } from './gt40_gold_core.js';
+import { GT40Renderer } from './gt40_gold_core.js';
 import { wsURL } from './util';
-const crt = new ql();
+const crt = new GT40Renderer();
 let socket: WebSocket | null = null;
 let retry: ReturnType<typeof setTimeout> | null = null;
 let watchdog: ReturnType<typeof setTimeout> | null = null;
