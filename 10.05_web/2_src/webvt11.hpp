@@ -8,9 +8,6 @@ void webvt11_pen_submit(bool enabled,bool pressed,int x,int y);
 webvt11_pen_state webvt11_pen_snapshot(void);
 void webvt11_register(mg_context *ctx);
 void webvt11_shutdown(void);
-bool webvt11_watching(void);
-void webvt11_publish(unsigned width, unsigned height,
-                     const uint8_t *pixels);
 void webvt11_event_dpc_begin(bool resume);
 #endif
 

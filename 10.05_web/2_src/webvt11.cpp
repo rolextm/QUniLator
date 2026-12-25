@@ -69,6 +69,11 @@ static void event_try_close(mg_connection *conn) {
     const char code[2] = {char(0x03), char(0xF3)}; // 1011
     web_ws_try_send(conn, MG_WEBSOCKET_OPCODE_CONNECTION_CLOSE, code, 2);
 }
+// Periodic VTE2 performance metrics are opt-in; transport errors remain visible.
+static bool vte2_metrics_enabled() {
+    const char *value = std::getenv("QUNILATOR_VTE2_DEBUG");
+    return value && std::string(value) == "1";
+}
 static void event_send_loop() {
  auto diag_last=std::chrono::steady_clock::now();
  uint64_t wakes=0,sent=0,bytes=0,backpressure=0,errors=0,overflows=0;
@@ -134,7 +139,7 @@ static void event_send_loop() {
  }
  auto now=std::chrono::steady_clock::now();
  if(now-diag_last>=std::chrono::seconds(10)){
-  fprintf(stderr,"VTE2_METRICS10 wakes=%llu sent=%llu bytes=%llu backpressure=%llu errors=%llu overflow=%llu queue_max=%zu\n",
+  if (vte2_metrics_enabled()) fprintf(stderr,"VTE2_METRICS10 wakes=%llu sent=%llu bytes=%llu backpressure=%llu errors=%llu overflow=%llu queue_max=%zu\n",
    (unsigned long long)wakes,(unsigned long long)sent,
    (unsigned long long)bytes,(unsigned long long)backpressure,
    (unsigned long long)errors,(unsigned long long)overflows,max_queue);
@@ -224,123 +229,17 @@ static void pen_input_close(const mg_connection *c,void *) {
  std::lock_guard<std::mutex> lock(pen_mutex);
  if(pen_owner==c) {pen_owner=nullptr;pen_state={false,false,0,0};}
 }
-static std::mutex clients_mutex;
-static std::set<mg_connection *> clients;
-static std::mutex frame_mutex;
-static std::condition_variable frame_cv;
-static std::string latest_frame;
-static unsigned long long generation = 0;
-static bool running = false;
-static std::thread sender;
-
-static void send_loop() {
- unsigned long long seen = 0;
- for (;;) {
-  std::string frame;
-  {
-   std::unique_lock<std::mutex> lock(frame_mutex);
-   frame_cv.wait(lock, [&] { return !running || generation != seen; });
-   if (!running) break;
-   seen = generation;
-   frame = latest_frame;
-  }
-  if (frame.empty()) continue;
-  std::lock_guard<std::mutex> lock(clients_mutex);
-  std::vector<mg_connection *> dead;
-  for (auto *c : clients) {
-   int r = web_ws_try_send(c, MG_WEBSOCKET_OPCODE_BINARY,
-                           frame.data(), frame.size());
-   if (r < 0) dead.push_back(c);
-  }
-  for (auto *c : dead) clients.erase(c);
- }
-}
-
-bool webvt11_watching(void) {
- std::lock_guard<std::mutex> lock(clients_mutex);
- return !clients.empty();
-}
-// Type 2: complete sparse snapshot, 24-bit BE pixel index + intensity.
-// Missing pixels are zero. No dependency on previously received frames.
-void webvt11_publish(unsigned w, unsigned h, const uint8_t *pixels) {
- if (!pixels || !w || !h || w > 2048 || h > 2048) return;
- const size_t count = size_t(w) * h;
- std::string frame;
- frame.reserve(5 + 4 * 2048);
- frame.push_back(char(2));
- frame.push_back(char(w >> 8)); frame.push_back(char(w));
- frame.push_back(char(h >> 8)); frame.push_back(char(h));
- for (size_t i = 0; i < count; ++i) {
-  const uint8_t level = pixels[i];
-  if (!level) continue;
-  frame.push_back(char(i >> 16));
-  frame.push_back(char(i >> 8));
-  frame.push_back(char(i));
-  frame.push_back(char(level));
- }
- {
-  std::lock_guard<std::mutex> lock(frame_mutex);
-  if (!running) return;
-  latest_frame.swap(frame);
-  ++generation;
- }
- frame_cv.notify_one();
-}
-static int ws_connect(const mg_connection *, void *) { return 0; }
-static void ws_ready(mg_connection *c, void *) {
- {
-  std::lock_guard<std::mutex> lock(clients_mutex);
-  clients.insert(c);
- }
- {
-  std::lock_guard<std::mutex> lock(frame_mutex);
-  if (running) ++generation;
- }
- frame_cv.notify_one();
-}
-static int ws_data(mg_connection *, int, char *, size_t, void *) { return 1; }
-static void ws_close(const mg_connection *c, void *) {
- std::lock_guard<std::mutex> lock(clients_mutex);
- auto *conn = const_cast<mg_connection *>(c);
- clients.erase(conn);
-}
-
-// Optional offline preview. Never reads guest memory or touches the bus.
-// Only an explicitly configured local file is loaded.
-static void webvt11_load_preview(void) {
-    const char *path = std::getenv("QUNILATOR_VT11_PREVIEW_FRAME");
-    if (!path || !*path) return;
-    std::ifstream f(path, std::ios::binary);
-    if (!f) return;
-    std::vector<uint8_t> data((std::istreambuf_iterator<char>(f)),
-                              std::istreambuf_iterator<char>());
-    if (data.size() < 5 || data[0] != 1) return;
-    unsigned w = (unsigned(data[1]) << 8) | data[2];
-    unsigned h = (unsigned(data[3]) << 8) | data[4];
-    if (!w || !h || w > 2048 || h > 2048 ||
-        data.size() != 5 + size_t(w) * h) return;
-    webvt11_publish(w, h, data.data() + 5);
-}
-
 void webvt11_register(mg_context *ctx) {
  {
   std::lock_guard<std::mutex> lock(event_mutex);
   event_running=true;
  }
  event_sender=std::thread(event_send_loop);
- {
-  std::lock_guard<std::mutex> lock(frame_mutex);
-  running = true;
-  ++generation;
- }
- sender = std::thread(send_loop);
- mg_set_websocket_handler(ctx,"/ws/vt11-input",event_connect,
+  mg_set_websocket_handler(ctx,"/ws/vt11-input",event_connect,
  pen_input_ready,pen_input_data,pen_input_close,nullptr);
  mg_set_websocket_handler(ctx,"/ws/vt11-events",event_connect,
  event_ready,event_data,event_close,nullptr);
- mg_set_websocket_handler(ctx, "/ws/vt11", ws_connect,
-                          ws_ready, ws_data, ws_close, nullptr);
- webvt11_load_preview();
+
 }
 void webvt11_shutdown(void) {
  {
@@ -355,18 +254,5 @@ void webvt11_shutdown(void) {
   event_clients.clear();
   event_has_clients.store(false);
  }
- {
-  std::lock_guard<std::mutex> lock(frame_mutex);
-  running = false;
- }
- frame_cv.notify_all();
- if (sender.joinable()) sender.join();
- {
-  std::lock_guard<std::mutex> lock(clients_mutex);
-  clients.clear();
- }
- {
-  std::lock_guard<std::mutex> lock(frame_mutex);
-  latest_frame.clear();
- }
+
 }

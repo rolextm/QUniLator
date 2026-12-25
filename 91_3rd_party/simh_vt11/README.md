@@ -9,4 +9,4 @@ Files:
 
 The original copyright and permissive license notices are retained in each source file. Preserve these notices when redistributing or modifying the files.
 
-The exact upstream source revision has not yet been established. Do not interpret this directory as an unmodified upstream snapshot.
+The vt11.c header identifies RCS revision `vt11.c,v 1.17` dated 2004-01-24 and states that Douglas A. Gwyn last edited it on 2005-08-05. The exact upstream snapshot or Git commit has not yet been established. Do not interpret this directory as an unmodified upstream snapshot.

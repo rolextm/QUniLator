@@ -2149,3 +2149,42 @@ never tapped. A serial line's backend is one of:
 - **`connect`** — `host:port`; the line dials out and reconnects on drop.
 - **`websocket`** — no socket; carried over this WebSocket.
 - **a serial port** (`serialport`, DL11 only) — a real `/dev/ttyS*` UART.
+
+### `/ws/vt11-events`
+
+Binary, server-to-client VT11 vector display stream (VTE2). The dashboard GT40 widget subscribes to this endpoint. Each WebSocket binary message contains one VTE2 packet. The obsolete `/ws/vt11` framebuffer endpoint is not used.
+
+The 17-byte packet header is:
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | ASCII `VTE2` |
+| 4 | 1 | Type: `1` FRAME_BEGIN, `2` POINTS, `3` RESUME |
+| 5 | 4 | Generation, unsigned big-endian |
+| 9 | 4 | Sequence, unsigned big-endian |
+| 13 | 4 | Payload length, unsigned big-endian |
+
+FRAME_BEGIN has sequence zero, starts a strictly newer generation and has no payload. POINTS and RESUME must match the current generation and next sequence number. RESUME has no payload and preserves the current image. A new FRAME_BEGIN starts a new image. Invalid packet ordering requires resynchronization at a new frame boundary.
+
+POINTS payload opcodes:
+
+- `0`: absolute point, followed by X (u16 BE), Y (u16 BE), intensity (u8).
+- `1` through `8`: one-pixel delta in the direction indexed by opcode minus one.
+- `9`: run, followed by direction index (u8, 0..7) and count (u8, 3..255).
+
+Direction indices 0..7 correspond to `(dx,dy)` = `(-1,-1)`, `(0,-1)`, `(1,-1)`, `(-1,0)`, `(1,0)`, `(-1,1)`, `(0,1)`, `(1,1)`. Deltas and runs inherit the preceding point's intensity. Coordinates are 0..1023; transmitted intensities are 1..7. The browser maintains a 1024 by 1024 phosphor buffer, while VR14 and VR17 select different visible tube areas.
+
+A new subscriber waits for a subsequent FRAME_BEGIN rather than interpreting an incomplete generation. If a client falls behind, the sender can drop that generation and resume at a newer FRAME_BEGIN. This is a display event stream, not a snapshot API.
+
+### `/ws/vt11-input`
+
+Binary, client-to-server light-pen input. Each input message is exactly seven bytes:
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 2 | ASCII `LP` |
+| 2 | 1 | Flags: bit 0 enabled, bit 1 pressed; other bits reserved |
+| 3 | 2 | X coordinate, unsigned big-endian |
+| 5 | 2 | Y coordinate, unsigned big-endian |
+
+X and Y must be 0..1023. The endpoint does not subscribe to graphics events. The light-pen state is cleared when its owning WebSocket disconnects. The server accepts WebSocket close frames as usual.

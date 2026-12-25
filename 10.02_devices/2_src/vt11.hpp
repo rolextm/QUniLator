@@ -21,7 +21,7 @@ public:
     bool on_before_install(void) override;
     void on_after_install(void) override;
     bool on_param_changed(parameter_c *param) override;
-void test_block_uninstall(bool block);
+
  void on_before_uninstall(void) override;
     void on_after_uninstall(void) override;
     bool fetch_word(uint32_t addr, uint16_t *word);
@@ -99,7 +99,7 @@ private:
     std::mutex dma_lifecycle_mutex;
  std::mutex framebuffer_mutex;
     std::atomic<bool> shutdown_requested{false};
-std::atomic<bool> test_uninstall_blocked{false};
+
     bool dma_fault = false;
  bool dma_ownership_uncertain = false;
     bool processor_running = false;

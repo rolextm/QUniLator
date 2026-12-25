@@ -1,32 +1,34 @@
-# VT11 / GT40 Mint Fullscreen
+# VT11 / GT40
 
-This integration adds a VT11 display device and a browser-based GT40 Mint Fullscreen display to the stock QUniLator UNIBUS build. It uses the existing VTE2 event transport and the regular frontend packaging path.
+This integration adds a VT11 display processor and a browser-based GT40 display to QUniLator on UNIBUS. The dashboard widget uses VTE2 event streaming and supports fullscreen display.
 
 ## Build and installation
 
-Build the UNIBUS application using the repository's normal ARM crossbuild procedure. Build the frontend in `10.05_web/3_frontend` with the project's `package-lock.json` (`npm ci && npm run build`). The standard Debian packaging process stages the frontend, including `gt40-mint-fullscreen-test/`, under `/usr/share/qunilator/frontend/`.
+Build the UNIBUS application using the normal ARM crossbuild procedure. Build the frontend in `10.05_web/3_frontend` with `npm ci && npm run build`. The standard Debian package includes the dashboard frontend; no separate GT40 fullscreen test page is needed.
 
-No PRU firmware changes are included. Do not overwrite a known-good installation without backing it up and scheduling a controlled test.
+Back up a known-good installation before deployment.
 
 ## Device setup
 
 | Device | UNIBUS address (octal) | Vector (octal) | Priority |
 | --- | --- | --- | --- |
 | VT11 | 772000 | 000320 | BR4 |
-| KW11-L line clock (`KW11`) | 777546 | 000100 | BR6 |
+| KW11-L line clock (`KW11`), if required | 777546 | 000100 | BR6 |
 
-For Lunar Lander, configure the KW11-L line clock to 60 Hz. The UI recommends it when adding VT11, but does not install it automatically.
+Lunar Lander requires a working KW11-L compatible line clock. On a real PDP-11/05 with KD11-B, the CPU may already provide it. Do not configure a second emulated clock at the same address and vector. The setup dialog does not add a clock automatically.
 
-VT11 is disabled by default. On a physical UNIBUS, installation requires explicit `physical_enable=1` authorization. Internal test-bus installation independently requires `test_enable=1`. Unsupported bus modes are rejected. DMA fault and unresolved DMA ownership checks remain active.
+VT11 is disabled by default. Physical UNIBUS operation requires explicit `physical_enable=1` authorization. Internal test-bus operation uses `test_enable=1`. DMA fault and ownership protections remain in effect.
 
-`lunar-lander.json` is an example configuration containing VT11 and KW11-L. Import it through the normal configuration interface and review the machine's other devices before applying. Importing does not itself enable unattended startup.
+The example `lunar-lander.json` includes a clock for setups that need an emulated one. Review all devices before applying a configuration. The exported configurations in this directory document tested Lunar Lander and RT-11 setups; disk images are distributed separately.
 
 ## Display
 
-Open `/gt40-mint-fullscreen-test/index.html?vt11=events` on the QUniLator web server. The Mint Fullscreen frontend is copied unchanged from the tested reference; it is packaged as static frontend assets.
+Open the VT11 / GT40 widget on the QUniLator dashboard. Use its fullscreen control for the CRT display. The widget receives vector events over `/ws/vt11-events` and light-pen input uses `/ws/vt11-input`.
 
-## Restart behavior
+## Hardware validation
 
-Stored configurations and the current-machine mirror are restored through the stock configuration startup logic. Device parameters are applied before devices are enabled. Startup normally leaves the machine powered down; only a configuration explicitly marked for autostart requests unattended power-up. Check the selected DIP configuration, `physical_enable`, and the bus before enabling autostart.
+The GT40 display has been tested on a physical DEC PDP-11/05 with KD11-B and UniBone connected to UNIBUS, using Lunar Lander and RT-11 for GT40. RT-11 requires a physical serial console terminal on this setup.
 
-The ARM build, frontend build, and isolated package staging have been checked. Physical UNIBUS operation, hardware restart, and recovery after a stalled DMA have **not** been validated by these checks.
+## Known limitations
+
+DC OFF may leave VT11 enabled or installed; safe shutdown and DMA ownership recovery remain under investigation. The Lunar Lander title screen can fade before the game's introductory delay ends. These issues are documented in the pull request.

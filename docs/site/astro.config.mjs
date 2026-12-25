@@ -126,7 +126,8 @@ export default defineConfig({
 						{ label: 'Switch and display register', slug: 'devices/dispreg' },
 						{ label: 'DELQA — Ethernet', slug: 'devices/delqa' },
 						{ label: 'DEUNA — Ethernet', slug: 'devices/deuna' },
-						{ label: 'VCB01 — QVSS display', slug: 'devices/vcb01' },
+						{ label: 'VT11 — GT40 vector display', slug: 'devices/vt11' },
+          { label: 'VCB01 — QVSS display', slug: 'devices/vcb01' },
 					],
 				},
 				{

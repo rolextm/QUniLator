@@ -803,10 +803,10 @@ function Detail({ name }: { name: string }) {
       const proceed = await confirmModal(
         'VT11 / GT40 setup',
         'VT11 uses UNIBUS address 772000 (octal), vector base 000320 and BR4. ' +
-        'For Lunar Lander, also add the KW11-L line clock (KW11): ' +
-        'address 777546, vector 000100, BR6, 60 Hz. ' +
-        'The clock will not be added automatically. ' +
-        'The GT40 Mint Fullscreen display is available at /gt40-mint-fullscreen-test/index.html?vt11=events.',
+        'Lunar Lander requires a KW11-L compatible line clock at address 777546, vector 000100, BR6. ' +
+        'If the CPU already provides this clock, do not add an emulated duplicate. ' +
+        'The clock is not added automatically. ' +
+        'Open the GT40 display from the VT11 dashboard widget and use its fullscreen control.',
         'Add VT11'
       );
       if (!proceed) return;

@@ -9,7 +9,6 @@
 #include <cstring>
 #include "vt11.hpp"
 #include "vt11_dma_wait.hpp"
-#include "vt11_dma_shutdown.hpp"
 #include "qunibus.h"
 #include "qunibusadapter.hpp"
 #include "logger.hpp"
@@ -123,10 +122,6 @@ bool vt11_c::start_internal_test(uint16_t address) {
     return true;
 
 }
-#ifdef VT11_DPC_TEST_HOOKS
-extern "C" void vt11_test_after_dpc_dequeue(uint16_t command);
-extern "C" void vt11_test_before_dpc_execute(uint16_t command);
-#endif
 bool vt11_c::enqueue_dpc(uint16_t value) {
     std::lock_guard<std::mutex> lock(dpc_queue_mutex);
     if (shutdown_requested || init_asserted || pending_reset) return false;
@@ -205,9 +200,7 @@ void vt11_c::on_after_install(void) {
  irq_state.active = false;
     active_vt11 = this;
 }
-void vt11_c::test_block_uninstall(bool block) {
- test_uninstall_blocked.store(block);
-}
+
 bool vt11_c::on_param_changed(parameter_c *param) {
  if (param == &enabled) {
   std::lock_guard<std::mutex> lock(dma_lifecycle_mutex);
@@ -420,9 +413,6 @@ long long vt_time_us = 0;
         internal_test_ready.store(true);
     uint16_t dpc_command = 0;
         if (!dma_fault && dequeue_dpc(dpc_command)) {
-#ifdef VT11_DPC_TEST_HOOKS
-        vt11_test_after_dpc_dequeue(dpc_command);
-#endif
             {
                 std::lock_guard<std::mutex> lock(irq_lifecycle_mutex);
                 clear_interrupts();
@@ -444,9 +434,6 @@ long long vt_time_us = 0;
                 webvt11_event_dpc_begin((dpc_command & 1) != 0);
 #endif
                 if (!(dpc_command & 1)) vt11_display_begin_frame();
-                #ifdef VT11_DPC_TEST_HOOKS
-                vt11_test_before_dpc_execute(dpc_command);
-#endif
                 prefetch_invalidate();
  vt11_set_dpc(dpc_command);
                 processor_running = true;
