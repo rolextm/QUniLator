@@ -164,7 +164,7 @@ void webvt11_event_dpc_begin(bool resume) {
 }
 extern "C" void vt11_event_point(unsigned x,unsigned y,unsigned intensity) {
  if(!event_has_clients.load()) return;
- if(x>=1024 || y>=1024 || intensity<1 || intensity>7) return;
+ if(x>=1024 || y>=1024 || intensity>7) return;
  local_points.add(x,y,intensity);
  if(local_points.count()>=1024) flush_local_points();
 }

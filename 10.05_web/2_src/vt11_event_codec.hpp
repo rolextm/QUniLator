@@ -12,7 +12,7 @@ static const int8_t dy[8]={-1,-1,-1,0,0,1,1,1};
 class Encoder {
 public:
  void reserve(size_t n) { out_.reserve(n); }
- // Caller guarantees x,y < 1024 and intensity 1..7.
+ // Caller guarantees x,y < 1024 and intensity 0..7.
  void add(unsigned x,unsigned y,unsigned intensity) {
   int dir=-1;
   if(have_ && intensity==i_) {
@@ -59,7 +59,7 @@ private:
 inline std::vector<uint8_t> encode(const std::vector<Point>& points) {
  Encoder e; e.reserve(points.size());
  for(const Point &p:points) {
-  if(p.x>=1024 || p.y>=1024 || p.intensity<1 || p.intensity>7)
+  if(p.x>=1024 || p.y>=1024 || p.intensity>7)
    throw std::runtime_error("invalid point");
   e.add(p.x,p.y,p.intensity);
  }

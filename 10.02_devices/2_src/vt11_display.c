@@ -71,8 +71,7 @@ int display_point(int x, int y, int intensity, int color) {
     if (intensity < 0) intensity = 0;
     if (intensity > 7) intensity = 7;
     #ifdef VT11_EVENT_CAPTURE
- if (intensity > 0)
-  vt11_event_point((unsigned)x, (unsigned)y, (unsigned)intensity);
+ vt11_event_point((unsigned)x, (unsigned)y, (unsigned)intensity);
 #endif
 
 

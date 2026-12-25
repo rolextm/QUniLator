@@ -11,7 +11,7 @@ class EventBatches {
   explicit EventBatches(size_t max_points=4096,size_t max_queued=8)
    : max_points_(max_points?max_points:1),max_queued_(max_queued?max_queued:1) {}
   void point(unsigned x,unsigned y,unsigned intensity) {
-   if(x>=1024 || y>=1024 || intensity==0 || intensity>7)return;
+   if(x>=1024 || y>=1024 || intensity>7)return;
    pending_.push_back({uint16_t(x),uint16_t(y),uint8_t(intensity)});
    if(pending_.size()>=max_points_)flush();
   }

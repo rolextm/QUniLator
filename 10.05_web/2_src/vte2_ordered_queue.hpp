@@ -34,7 +34,7 @@ public:
  }
  void point(unsigned x,unsigned y,unsigned intensity) {
   if(!valid_ || !generation_)return;
-  if(x>=1024 || y>=1024 || intensity<1 || intensity>7)return;
+  if(x>=1024 || y>=1024 || intensity>7)return;
   pending_.add(x,y,intensity);
   if(pending_.count()>=batch_)flush();
  }
@@ -42,7 +42,7 @@ public:
   if(!valid_ || !generation_ || !data)return;
   for(size_t i=0;i<count;++i) {
    const Point &p=data[i];
-   if(p.x>=1024 || p.y>=1024 || p.intensity<1 || p.intensity>7)continue;
+   if(p.x>=1024 || p.y>=1024 || p.intensity>7)continue;
    pending_.add(p.x,p.y,p.intensity);
    if(pending_.count()>=batch_)flush();
    if(!valid_)break;
