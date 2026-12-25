@@ -209,8 +209,11 @@ void vt11_c::test_block_uninstall(bool block) {
 bool vt11_c::on_param_changed(parameter_c *param) {
  if (param == &enabled) {
   std::lock_guard<std::mutex> lock(dma_lifecycle_mutex);
-  if (dma_ownership_uncertain || dma_fault) {
-   ERROR("VT11 enable/disable refused: DMA fault or ownership unresolved");
+  // A transfer on the bus ends within a bus timeout per word. The fault it
+  // left behind keeps the worker from starting another one meanwhile.
+  if (!vt11_dma_wait_ready([this] { return !dma_outstanding(); },
+                           [](unsigned ms) { timeout_c::wait_ms(ms); })) {
+   ERROR("VT11 enable/disable refused: the PRU still holds a DMA transfer");
    return false;
   }
  }
@@ -226,6 +229,14 @@ void vt11_c::on_before_uninstall(void) {
 }
 void vt11_c::on_after_uninstall(void) {
     if (active_vt11 == this) active_vt11 = nullptr;
+}
+
+// Whether the PRU still holds the transfer of a DMA() that gave up on it.
+// Caller holds dma_lifecycle_mutex.
+bool vt11_c::dma_outstanding(void) {
+ if (dma_ownership_uncertain && dma_request.complete.load())
+  dma_ownership_uncertain = false;
+ return dma_ownership_uncertain;
 }
 
 static std::atomic<unsigned> diag_slow_logged{0};
@@ -307,11 +318,12 @@ bool vt11_c::fetch_word(uint32_t addr, uint16_t *word) {
             #ifdef VT11_DIAG
  prefetch_dma_failures.fetch_add(1, std::memory_order_relaxed);
 #endif
-        // Series adapter: a failed DMA may still own its request and buffer.
- // Never retry or reuse until the adapter has safely retired it.
- if (!qunibusadapter->dma_request_abandon(dma_request)) {
+        // DMA() retires a transfer that outlasts its deadline, unless the PRU
+ // has it on the bus. "complete" tells the two apart: it is set for every
+ // retired transfer, and by the adapter once the PRU lets go of the other.
+ if (!dma_request.complete.load()) {
   dma_ownership_uncertain = true;
-  ERROR("VT11 DMA ownership unresolved; recovery disabled");
+  ERROR("VT11 DMA still on the bus after its deadline");
  }
  ERROR("VT11 DIAG DMA_FAILED addr=%06o", (unsigned)addr);
             dma_fault = true;
@@ -383,7 +395,7 @@ long long vt_time_us = 0;
                 vt11_reset(nullptr, 0);
  prefetch_invalidate();
                     reset_registers();
-                    if (dma_request.complete.load() || !dma_request.executing_on_PRU.load()) dma_fault = false;
+                    if (!dma_outstanding()) dma_fault = false;
                 }
             }
         }

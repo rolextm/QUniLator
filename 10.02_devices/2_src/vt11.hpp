@@ -59,6 +59,7 @@ private:
 
 
     void service_interrupts(void);
+    bool dma_outstanding(void);
     uint16_t dma_word = 0;
  uint16_t prefetch_words[8] = {};
  uint32_t prefetch_start = 0;
