@@ -1,0 +1,50 @@
+{
+  "devices": [
+    {
+      "enabled": true,
+      "name": "rl",
+      "params": {}
+    },
+    {
+      "enabled": true,
+      "name": "rl0",
+      "params": {
+        "image": "images/rt11V.dsk"
+      }
+    },
+    {
+      "enabled": true,
+      "name": "rk",
+      "params": {}
+    },
+    {
+      "enabled": true,
+      "name": "rk0",
+      "params": {
+        "image": "images/DEC-11-Graphics.dsk"
+      }
+    },
+    {
+      "enabled": true,
+      "name": "M9312",
+      "params": {
+        "bootaddress_label": "dl0n",
+        "bootrom1_file": "images/roms/23-751A9.lst"
+      }
+    },
+    {
+      "enabled": true,
+      "name": "vt11",
+      "params": {
+        "physical_enable": "1"
+      }
+    }
+  ],
+  "layout": {
+    "performance": {
+      "hidden": false,
+      "x": 34,
+      "y": 0
+    }
+  }
+}

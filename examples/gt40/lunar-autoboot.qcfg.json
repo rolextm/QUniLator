@@ -1,0 +1,58 @@
+{
+  "devices": [
+    {
+      "enabled": true,
+      "name": "rk",
+      "params": {}
+    },
+    {
+      "enabled": true,
+      "name": "rk0",
+      "params": {
+        "image": "images/lunar-autoboot.rk05"
+      }
+    },
+    {
+      "enabled": true,
+      "name": "M9312",
+      "params": {
+        "bootaddress_label": "dk0n",
+        "bootrom1_file": "images/roms/23-756A9.lst"
+      }
+    },
+    {
+      "enabled": true,
+      "name": "vt11",
+      "params": {
+        "physical_enable": "1"
+      }
+    }
+  ],
+  "layout": {
+    "console": {
+      "x": 0,
+      "y": 7
+    },
+    "controlpanel": {
+      "x": 0,
+      "y": 0
+    },
+    "frontpanel": {
+      "x": 14,
+      "y": 0
+    },
+    "performance": {
+      "hidden": false,
+      "x": 34,
+      "y": 9
+    },
+    "rk0": {
+      "x": 20,
+      "y": 0
+    },
+    "vt11": {
+      "x": 14,
+      "y": 4
+    }
+  }
+}

@@ -46,7 +46,7 @@ PRUSS_DRV_LIB = $(PRU_PACKAGE_ROOT)/bin-bbb/libprussdrv.a
 #
 # EXTRA_LIBS: additional libraries some toolchains need
 # (e.g. -ltirpc where Sun RPC is no longer part of glibc)
-LDFLAGS+= -no-pie -lstdc++ -lpthread -lcurl $(PRUSS_DRV_LIB) $(EXTRA_LIBS)
+LDFLAGS+= -no-pie -lstdc++ -lpthread -lcurl -lm $(PRUSS_DRV_LIB) $(EXTRA_LIBS)
 
 # Conditional compiles shared by the ARM code and the PRU code, so both sides of
 # the emulator are built for the same bus.
@@ -232,6 +232,9 @@ OBJECTS = $(OBJDIR)/application.o	\
 	$(OBJDIR)/dzv11.o \
 	$(OBJDIR)/dhv11.o \
 	$(OBJDIR)/deuna.o \
+	$(OBJDIR)/vt11.o \
+	$(OBJDIR)/vt11_core.o \
+	$(OBJDIR)/vt11_display.o \
 	$(OBJDIR)/ether_bridge.o \
 	$(OBJDIR)/ether_filter.o \
 	$(OBJDIR)/m9312.o \
@@ -317,6 +320,7 @@ OBJECTS+= $(OBJDIR)/webserver.o	\
 	$(OBJDIR)/webrecording.o	\
 	$(OBJDIR)/webrecordings.o	\
 	$(OBJDIR)/webserial.o	\
+	$(OBJDIR)/webvt11.o \
 	$(OBJDIR)/webvcb01.o	\
 	$(OBJDIR)/webstorage.o	\
 	$(OBJDIR)/webconfigs.o	\
@@ -566,6 +570,12 @@ $(OBJDIR)/dhv11.o :  $(DEVICE_SRC_DIR)/dhv11.cpp $(DEVICE_SRC_DIR)/dhv11.hpp $(D
 $(OBJDIR)/deuna.o :  $(DEVICE_SRC_DIR)/deuna.cpp $(DEVICE_SRC_DIR)/deuna.hpp $(DEVICE_SRC_DIR)/deuna_bootrom.h $(DEVICE_SRC_DIR)/ether_bridge.hpp $(DEVICE_SRC_DIR)/ether_filter.hpp
 	$(CC) $(CCFLAGS) $< -o $@
 
+$(OBJDIR)/vt11_core.o : $(QUNILATOR_ROOT)/91_3rd_party/simh_vt11/vt11.c
+	$(CC) -x c -std=c99 -O2 -DVT11_NARROW_OPT -I$(QUNILATOR_ROOT)/91_3rd_party/simh_vt11 -c $< -o $@
+$(OBJDIR)/vt11_display.o : $(DEVICE_SRC_DIR)/vt11_display.c $(DEVICE_SRC_DIR)/vt11_display.h
+	$(CC) -x c -std=c99 -O2 -DVT11_EVENT_CAPTURE -DVT11_EVENT_ONLY_FASTPATH -I$(QUNILATOR_ROOT)/91_3rd_party/simh_vt11 -I$(DEVICE_SRC_DIR) -c $< -o $@
+$(OBJDIR)/vt11.o : $(DEVICE_SRC_DIR)/vt11.cpp $(DEVICE_SRC_DIR)/vt11.hpp
+	$(CC) $(filter-out -U__STRICT_ANSI__,$(CCFLAGS)) -I$(QUNILATOR_ROOT)/91_3rd_party/simh_vt11 $< -o $@
 $(OBJDIR)/ether_bridge.o :  $(DEVICE_SRC_DIR)/ether_bridge.cpp $(DEVICE_SRC_DIR)/ether_bridge.hpp $(DEVICE_SRC_DIR)/ether_filter.hpp
 	$(CC) $(CCFLAGS) $< -o $@
 
@@ -781,6 +791,8 @@ $(OBJDIR)/webrecordings.o :  $(WEB_SRC_DIR)/webrecordings.cpp $(WEB_SRC_DIR)/web
 $(OBJDIR)/webserial.o :  $(WEB_SRC_DIR)/webserial.cpp $(WEB_SRC_DIR)/webserial.hpp $(WEB_SRC_DIR)/webconsole_channel.hpp device_configuration.hpp
 	$(CC) $(CCFLAGS) $< -o $@
 
+$(OBJDIR)/webvt11.o : $(WEB_SRC_DIR)/webvt11.cpp $(WEB_SRC_DIR)/webvt11.hpp $(WEB_SRC_DIR)/vt11_event_codec.hpp $(WEB_SRC_DIR)/vt11_event_batches.hpp $(WEB_SRC_DIR)/vte2_ordered_queue.hpp $(WEB_SRC_DIR)/vt11_packet.hpp
+	$(CC) $(CCFLAGS) $< -o $@
 $(OBJDIR)/webvcb01.o :  $(WEB_SRC_DIR)/webvcb01.cpp $(WEB_SRC_DIR)/webvcb01.hpp $(DEVICE_SRC_DIR)/vcb01_render.hpp
 	$(CC) $(CCFLAGS) $< -o $@
 

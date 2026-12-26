@@ -43,6 +43,7 @@ The short name beside each one is what the board's command-line menu accepts.
 | [DELQA](delqa.md) | The QBUS Ethernet controller. |
 | [DEUNA](deuna.md) | The UNIBUS Ethernet controller. |
 | [VCB01](vcb01.md) | The QVSS bitmap display with keyboard and pointer. QBUS only. |
+| VT11 | The GT40 vector display processor and browser CRT. UNIBUS only. |
 
 ## Parameters every device has
 

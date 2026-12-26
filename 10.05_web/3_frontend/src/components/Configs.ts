@@ -438,7 +438,8 @@ function DevRow({
               onChange=${(e: Event) => onToggle(row.name, (e.target as HTMLInputElement).checked)} /> enabled</label>`
           : null
       }
-      ${
+
+ ${
         hasDetail
           ? html`<button class="btn small" onClick=${toggleOpen}>${open ? 'Hide' : 'Parameters'}</button>`
           : null
@@ -798,6 +799,33 @@ function Detail({ name }: { name: string }) {
     const pick = await pickDevice('Add a device', available);
     if (!pick) return;
     const row = roots.find((r) => r.name === pick);
+    if (pick.toLowerCase() === 'vt11') {
+      const proceed = await confirmModal(
+        'VT11 / GT40 setup',
+        'VT11 uses UNIBUS address 772000 (octal), vector base 000320 and BR4. ' +
+        'Lunar Lander requires a KW11-L compatible line clock at address 777546, vector 000100, BR6. ' +
+        'If the CPU already provides this clock, do not add an emulated duplicate. ' +
+        'The clock is not added automatically. ' +
+        'Open the GT40 display from the VT11 dashboard widget and use its fullscreen control.',
+        'Add VT11'
+      );
+      if (!proceed) return;
+      if (isCurrent) {
+        const auth = await liveSetParam(
+          pick, 'physical_enable', '1', 'VT11 physical operation authorized'
+        );
+        if (!auth.ok) {
+          await alertModal('VT11 not added', auth.data.error || 'Physical authorization failed.');
+          return;
+        }
+      } else {
+        stage((st) => {
+          st.params[pick] = { ...(st.params[pick] || {}), physical_enable: '1' };
+          st.enabled[pick] = true;
+        });
+        return;
+      }
+    }
     // an M9312 comes with the boot PROM of the controller the machine boots from
     if (row && isM9312(row) && !paramOf(row, 'bootrom1_file') && boot.suggested)
       await usePromIn(row, boot.suggested);

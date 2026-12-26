@@ -148,6 +148,7 @@ device_configuration_c::device_configuration_c() :
 	m9312 = new m9312_c();
 	KE11A = new ke11_c();
 	DEUNA = new deuna_c();
+	VT11 = new vt11_c();
 	// The processors a UNIBUS board can be. They cost nothing while disabled -
 	// no registers on the bus, no page handlers installed - so they are always
 	// in the device list, where a configuration can name one and an operator
@@ -198,6 +199,8 @@ device_configuration_c::~device_configuration_c() {
 	delete KE11A;
 	DEUNA->enabled.set(false);
 	delete DEUNA;
+	VT11->enabled.set(false);
+	delete VT11;
 #endif
 
 	RX11->enabled.set(false);
