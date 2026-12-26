@@ -8,6 +8,11 @@ name: release-deb
 # Release still happens on a fork. The release-image workflow attaches the two
 # appliance images to the same release.
 #
+# A tag with a hyphen, v1.30.0-rc1, is a pre-release: its GitHub Release is
+# marked as one, and its packages stay out of the apt repository, so no board is
+# offered them. Its changelog version is 1.30.0~rc1-1, which Debian orders before
+# 1.30.0-1.
+#
 # Nothing is published until the UNIBUS package has passed the hardware test
 # (hil.yml) on the UniBone: a release that cannot boot VMS there stops here.
 
@@ -58,9 +63,10 @@ jobs:
         # Both packages take their version from packaging/debian/changelog. A tag
         # that disagrees would ship differently-numbered artifacts than the tag
         # claims, so require the changelog version to be the tag, or the tag with
-        # a Debian revision (v1.6.0 -> 1.6.0 or 1.6.0-1).
+        # a Debian revision (v1.6.0 -> 1.6.0 or 1.6.0-1). A pre-release tag's
+        # hyphen is a tilde in the version (v1.6.0-rc1 -> 1.6.0~rc1-1).
         run: |
-          tag=${GITHUB_REF_NAME#v}
+          tag=$(echo "${GITHUB_REF_NAME#v}" | sed 's/-/~/')
           for deb in *_armhf.deb; do
             debver=$(echo "$deb" | sed -n 's/^[a-z]*_\(.*\)_armhf\.deb$/\1/p')
             echo "$deb: changelog=$debver tag=$tag"
@@ -120,16 +126,34 @@ jobs:
                   done)
           notes=$(printf '%s\n\n| Board | Appliance image | Package | Update file |\n|---|---|---|---|\n%s\n\nAll files are under Assets below; "Show all" lists the ones past the first ten. Image base: %s.\n' \
                   "$body" "$files" "$BASE_VERSION")
+          pre=false
+          case "$GITHUB_REF_NAME" in
+          *-*)
+            pre=true
+            # GitHub replaces a tilde in an asset's name, so the packages are
+            # uploaded with the tag's hyphen.
+            for deb in *~*_armhf.deb; do mv "$deb" "$(echo "$deb" | tr '~' -)"; done
+            debver=$(echo "$debver" | tr '~' -)
+            files=$(for b in qbone:QBUS unibone:UNIBUS; do
+                      n=${b%%:*}
+                      printf '| %s (%s) | `%s-dist.img.xz` | `%s_%s_armhf.deb` |\n' \
+                        "$n" "${b#*:}" "$n" "$n" "$debver"
+                    done)
+            notes=$(printf 'This is a pre-release for testing. Boards are not offered it as an update: copy the package to the board and install it with `sudo apt install ./<package>.deb`, or write the appliance image to a card. A board running it is offered the final release when that is out.\n\n%s\n\n| Board | Appliance image | Package |\n|---|---|---|\n%s\n\nAll files are under Assets below. Image base: %s.\n' \
+                    "$body" "$files" "$BASE_VERSION")
+            ;;
+          esac
           # release-image creates this release too, whenever its build finishes,
           # so a release may appear at any moment: create it, and on a failure
           # edit the one that is there. The edit fails if none is, and so does
           # this step.
-          if ! gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME — $title" --notes "$notes"; then
-            gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME — $title" --notes "$notes"
+          if ! gh release create "$GITHUB_REF_NAME" --prerelease=$pre --title "$GITHUB_REF_NAME — $title" --notes "$notes"; then
+            gh release edit "$GITHUB_REF_NAME" --prerelease=$pre --title "$GITHUB_REF_NAME — $title" --notes "$notes"
           fi
           gh release upload "$GITHUB_REF_NAME" *_armhf.deb --clobber
 
       - name: Publish to the apt repository
+        if: ${{ !contains(github.ref_name, '-') }}
         # Push both debs to the host over the forced-command deploy key. The
         # host-side command (roles/apt-repo/apt-receive) drops them into
         # pool/main and rebuilds the signed index. Skips itself when the deploy
@@ -150,6 +174,7 @@ jobs:
             "$APT_DEPLOY_HOST"
 
       - name: Attach the update files
+        if: ${{ !contains(github.ref_name, '-') }}
         # A board with no way to the repository updates from an update file:
         # the repository's signed index and the package, which the board checks
         # against the keyring it already carries. Built from the index the step

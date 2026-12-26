@@ -83,6 +83,10 @@ grouped.
   RFC 2822 form.
 - The version in the stanza header is what the tag must say: `v1.20.0` against
   `1.20.0-1`. `release-deb` checks this and fails the release if they disagree.
+- A pre-release is tagged `v1.30.0-rc1` against `1.30.0~rc1-1`. Its GitHub
+  Release is marked as a pre-release and its packages stay out of the apt
+  repository, so boards are not offered it. The final release takes the same
+  stanza over, with the version and date changed.
 - Rewording a stanza after its tag is pushed means updating the GitHub Release
   body too — regenerate it from the changelog the way the workflow does, and
   check first that nobody has edited the body by hand.

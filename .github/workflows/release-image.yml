@@ -148,7 +148,10 @@ jobs:
           done
           # the deb and image jobs both target this one release; create is
           # best-effort (release-deb usually makes it first), then upload the assets
-          gh release create "$tag" --title "$tag" \
+          # a tag with a hyphen is a pre-release, see release-deb
+          pre=false
+          case "$tag" in *-*) pre=true ;; esac
+          gh release create "$tag" --prerelease=$pre --title "$tag" \
             --notes "qbone and unibone packages and appliance images. Image base: $BASE_VERSION." 2>/dev/null || true
           gh release upload "$tag" ${{ matrix.board }}-dist.img.zst \
             ${{ matrix.board }}-dist.img.zst.sha256 \

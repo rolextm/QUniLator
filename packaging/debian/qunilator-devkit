@@ -222,7 +222,8 @@ if [ -z "$REF" ]; then
     #   2. the commit the package records, for a build between releases
     #   3. the branch it was built on, if that commit is not on the server
     #   4. the default branch, which is a guess and may be far behind
-    tag="v${VERSION%%-*}"
+    # A pre-release carries a tilde in its version and a hyphen in its tag.
+    tag="v$(echo "${VERSION%%-*}" | tr '~' -)"
     BUILD_COMMIT=; BUILD_BRANCH=; BUILD_DIRTY=0
     if [ -f "$BUILD_REF_FILE" ]; then
         # shellcheck source=/dev/null
