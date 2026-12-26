@@ -57,6 +57,9 @@ export interface Store {
   // Empty when there is none. It stands until dismissed, and the dismissal is
   // the only record that a person saw it.
   notice: string;
+  // A software update is running on the board, from the state frame's `updating`:
+  // it slows everything down, and the board must stay switched on until it ends.
+  updating: boolean;
   bus: BusState;
   hw: HwState;
   // What each device is doing, from the 1 Hz `metrics` event, plus the history
@@ -95,6 +98,7 @@ export const store: Store = {
   connected: false,
   heldBy: '',
   notice: '',
+  updating: false,
   bus: { halted: false, init: false },
   metrics: { devs: [], history: {}, seen: false },
   hw: {
@@ -123,6 +127,7 @@ export function emit(): void {
   emitPending = true;
   queueMicrotask(() => {
     emitPending = false;
+    changes++;
     store.listeners.forEach((l) => l());
   });
 }
@@ -139,15 +144,23 @@ export function emitSoon(): void {
   widgetEmitPending = true;
   setTimeout(() => {
     widgetEmitPending = false;
+    changes++;
     store.listeners.forEach((l) => l());
   }, 150);
 }
 
+// How often the listeners have been told of a change.
+let changes = 0;
+
 export function useStore(): Store {
   const [, force] = useState(0);
+  const rendered = changes;
   useEffect(() => {
     const l = () => force((x) => x + 1);
     store.listeners.add(l);
+    // An effect runs after the first paint. A change announced before that had
+    // no listener here yet, so it is drawn now.
+    if (changes !== rendered) l();
     return () => {
       store.listeners.delete(l);
     };
