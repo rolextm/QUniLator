@@ -37,8 +37,6 @@ bool websystem_lock_held(const char *path);
 // Whether packages are being installed on the board, by its own background
 // update, this service's updater or an operator's shell.
 bool websystem_update_running(void);
-// Whether the periodic package-index check is active.
-bool websystem_update_check_running(void);
 
 void websystem_register(struct mg_context *ctx);
 

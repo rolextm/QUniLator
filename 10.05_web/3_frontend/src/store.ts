@@ -60,7 +60,6 @@ export interface Store {
   // A software update is running on the board, from the state frame's `updating`:
   // it slows everything down, and the board must stay switched on until it ends.
   updating: boolean;
-  checkingUpdates: boolean;
   bus: BusState;
   hw: HwState;
   // What each device is doing, from the 1 Hz `metrics` event, plus the history
@@ -100,7 +99,6 @@ export const store: Store = {
   heldBy: '',
   notice: '',
   updating: false,
-  checkingUpdates: false,
   bus: { halted: false, init: false },
   metrics: { devs: [], history: {}, seen: false },
   hw: {

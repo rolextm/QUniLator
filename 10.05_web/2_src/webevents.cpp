@@ -95,7 +95,6 @@ static std::string cur_held_by;
 static std::string cur_notice;
 // Whether packages are being installed on the board. See websystem.hpp.
 static bool cur_updating = false;
-static bool cur_checking_updates = false;
 
 // a tri-state bus signal as JSON: true, false, or null for one nothing read
 static picojson::value signal_json(bus_signal_e s) {
@@ -128,7 +127,6 @@ static std::string state_json(void) {
 	event["notice"] = cur_notice.empty() ?
 			picojson::value() : picojson::value(cur_notice);
 	event["updating"] = picojson::value(cur_updating);
-	event["checking_updates"] = picojson::value(cur_checking_updates);
 	return picojson::value(event).serialize();
 }
 
@@ -893,19 +891,6 @@ static void poll_updating(void) {
 	enqueue(event);
 }
 
-// The check status changes infrequently. Query systemd every five seconds,
-// not on the 100 ms hardware polling cadence.
-static void poll_update_check(void) {
-    bool checking = websystem_update_check_running();
-    std::lock_guard<std::mutex> lock(state_mutex);
-    if (checking == cur_checking_updates) return;
-    cur_checking_updates = checking;
-    picojson::object event;
-    event["t"] = picojson::value("state");
-    event["checking_updates"] = picojson::value(checking);
-    enqueue(event);
-}
-
 // The poll cadence, in ms. It bounds the event rate of everything the machine
 // drives without announcing it, and the cost of the three polls themselves.
 static const unsigned POLL_MS = 100;
@@ -915,7 +900,6 @@ static const unsigned POLL_MS = 100;
 // cannot be read. A whole multiple of POLL_MS, counted off in the same loop.
 static const unsigned METRICS_POLL_MS = 1000;
 static unsigned metrics_divider = 0;
-static unsigned update_check_divider = 0;
 
 // One frame carrying the whole cycle's events, rather than one frame each.
 // Server side that is one send per cycle instead of one per event; client side
@@ -961,10 +945,6 @@ static void broadcast_loop(void) {
 				metrics_divider = 0;
 				poll_metrics();
 				poll_updating();
-                if (++update_check_divider >= 5) {
-                    update_check_divider = 0;
-                    poll_update_check();
-                }
 			}
 			publish_config(false); // emit a config event when the modified flag flips
 			flush_journal();

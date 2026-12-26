@@ -290,7 +290,7 @@ export function App() {
       <${Topbar} title=${title} hw=${s.hw} settings=${s.settings} connected=${s.connected}
         update=${s.update} onUpdateClick=${() => guardedRoute(loc, '/system/update')} />
       <${Updating} running=${s.updating} />
-          <${CheckingUpdates} running=${s.checkingUpdates && !s.updating} />
+          <${CheckingUpdates} running=${s.update?.state === 'checking' && !s.updating} />
       <${Notice} text=${s.notice} />
       <main class="content">
         <${Router}>
