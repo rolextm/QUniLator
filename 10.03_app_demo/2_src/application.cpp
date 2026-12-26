@@ -45,7 +45,7 @@
 //#include <stdint.h>
 #include <unistd.h>
 #include <limits.h>
-//#include <errno.h>
+#include <errno.h>
 //#include <ctype.h>
 #include <stdarg.h>
 #include <strings.h>
@@ -415,6 +415,23 @@ int application_c::run(int argc, char *argv[])
             fclose(f);
         } else
             WARNING("cannot pin CPU governor to performance");
+    }
+
+    // keep the CPU out of its idle states: leaving one costs wake-up latency
+    // on every bus event a device thread waits for. A kernel without cpuidle
+    // has no such files and nothing to disable.
+    for (unsigned state = 0;; state++) {
+        char path[80];
+        snprintf(path, sizeof path,
+                 "/sys/devices/system/cpu/cpu0/cpuidle/state%u/disable", state);
+        FILE *f = fopen(path, "w");
+        if (!f) {
+            if (errno != ENOENT)
+                WARNING("cannot disable CPU idle state %u", state);
+            break;
+        }
+        fputs("1\n", f);
+        fclose(f);
     }
 
     // Test messages: visible if -verbose, -debug set.
