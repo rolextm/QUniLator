@@ -20,6 +20,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/wait.h>
 
 #include <string>
 #include <vector>
@@ -31,6 +34,7 @@
 #include "webauth.hpp"
 #include "websettings.hpp"
 #include "webshares.hpp"
+#include "websystem.hpp"
 
 /*** logger stub: quiet unless something logs an error ***/
 
@@ -269,6 +273,42 @@ static void sessions(void) {
 			"and the answer that changed it opens a new one");
 }
 
+// An update is recognised by the lock its process holds.
+static void update_locks(void) {
+	char path[] = "/tmp/qunilator-lock-XXXXXX";
+	int fd = mkstemp(path);
+	check(fd >= 0, "a lock file to test with");
+	close(fd);
+	check(!websystem_lock_held(path), "a lock file nobody holds is free");
+
+	int ready[2];
+	check(pipe(ready) == 0, "a pipe to the process that locks");
+	pid_t pid = fork();
+	if (pid == 0) {
+		struct flock fl;
+		memset(&fl, 0, sizeof fl);
+		fl.l_type = F_WRLCK;
+		fl.l_whence = SEEK_SET;
+		int own = open(path, O_RDWR);
+		char ok = fcntl(own, F_SETLK, &fl) == 0 ? 'y' : 'n';
+		if (write(ready[1], &ok, 1) != 1)
+			_exit(1);
+		for (;;)
+			pause();
+	}
+	char ok = 0;
+	check(read(ready[0], &ok, 1) == 1 && ok == 'y', "another process locks it");
+	check(websystem_lock_held(path), "which is seen");
+	check(websystem_lock_held(path), "and looking does not release it");
+	kill(pid, SIGKILL);
+	waitpid(pid, nullptr, 0);
+	check(!websystem_lock_held(path), "the lock is gone with its process");
+	close(ready[0]);
+	close(ready[1]);
+	unlink(path);
+	check(!websystem_lock_held(path), "a file that is not there is not locked");
+}
+
 int main(void) {
 	logger = new logger_c();
 
@@ -284,6 +324,8 @@ int main(void) {
 	persistence();
 	printf("--- the browser's session\n");
 	sessions();
+	printf("--- software updates\n");
+	update_locks();
 
 	printf("\n%s\n", failures == 0 ? "auth_test: all checks passed"
 			: "auth_test: FAILURES");

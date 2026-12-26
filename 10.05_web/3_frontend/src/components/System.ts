@@ -737,16 +737,25 @@ function ShutdownCard() {
   const [state, setState] = useState<'idle' | 'asking' | 'done'>('idle');
   const shutDown = async () => {
     const on = s.hw.powered === true;
+    const updating = s.updating;
     const body =
+      (updating
+        ? '<b>A software update is running.</b> Shutting down now can leave this QUniLator unable' +
+          ' to start. Wait until the update is done. '
+        : '') +
       'The BeagleBone powers off, and this page loses its connection.' +
       (on
         ? ' <b>The machine is switched on.</b> An operating system on it that is writing to an' +
           ' emulated disk loses what it has not written: shut it down first.'
         : '') +
       ' The board starts again only when its power is switched off and on.';
-    if (!(await confirmModal('Shut down this QUniLator?', body, 'Shut down'))) return;
+    if (!(await confirmModal('Shut down this QUniLator?', body, updating ? 'Shut down anyway' : 'Shut down')))
+      return;
     setState('asking');
-    const r = await apiJSON<{ error?: string }>('/api/system/shutdown', { method: 'POST' }).catch(() => null);
+    const r = await apiJSON<{ error?: string }>('/api/system/shutdown', {
+      method: 'POST',
+      body: JSON.stringify({ force: updating }),
+    }).catch(() => null);
     if (r && r.ok) {
       setState('done');
       return;

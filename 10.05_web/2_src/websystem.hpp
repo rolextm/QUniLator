@@ -30,6 +30,14 @@ bool websystem_set_static_address(const std::string &address,
 // The name this board answers to, its first label.
 std::string websystem_hostname(void);
 
+// Whether another process holds a lock on this file, as apt and dpkg do on
+// theirs. A file that is not there is not locked.
+bool websystem_lock_held(const char *path);
+
+// Whether packages are being installed on the board, by its own background
+// update, this service's updater or an operator's shell.
+bool websystem_update_running(void);
+
 void websystem_register(struct mg_context *ctx);
 
 #endif // _WEBSYSTEM_HPP_

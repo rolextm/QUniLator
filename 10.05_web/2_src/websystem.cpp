@@ -33,6 +33,10 @@
    A board fitted in a machine has its power switched with the machine's, and
    shutting it down first lets the filesystems close. The interface asks the
    board to power off, the way the BeagleBone's power button does.
+
+   Debian updates itself in the background. That slows the board down, and
+   switching it off meanwhile can damage the installation, so the interface
+   shows an update that is running and a shutdown waits for it.
 */
 
 #include <errno.h>
@@ -432,6 +436,33 @@ static int api_clock_handler(struct mg_connection *conn, void * /*cbdata*/) {
 	return 405;
 }
 
+/*** software updates ***/
+
+bool websystem_lock_held(const char *path) {
+	int fd = open(path, O_RDONLY | O_CLOEXEC);
+	if (fd < 0)
+		return false;
+	struct flock fl;
+	memset(&fl, 0, sizeof fl);
+	fl.l_type = F_WRLCK;
+	fl.l_whence = SEEK_SET;
+	bool held = fcntl(fd, F_GETLK, &fl) == 0 && fl.l_type != F_UNLCK;
+	close(fd);
+	return held;
+}
+
+bool websystem_update_running(void) {
+	// apt and dpkg hold the first two while they install, whoever started
+	// them. unattended-upgrades holds the third for its whole run, across the
+	// moments between two packages in which it lets go of the others.
+	static const char *locks[] = { "/var/lib/dpkg/lock-frontend",
+			"/var/lib/dpkg/lock", "/run/unattended-upgrades.lock" };
+	for (const char *path : locks)
+		if (websystem_lock_held(path))
+			return true;
+	return false;
+}
+
 /*** /api/system/shutdown ***/
 
 // The package installs this on a board and nowhere else. A host build run on a
@@ -447,6 +478,15 @@ static int api_shutdown_handler(struct mg_connection *conn, void * /*cbdata*/) {
 	}
 	if (access(BOARD_MARKER, F_OK) != 0) {
 		send_error(conn, 409, "only a QUniLator board can be shut down from here");
+		return 409;
+	}
+	// Powering off while packages are being installed can leave the system
+	// unable to boot, so it takes an operator who asks for it by name.
+	picojson::value body;
+	bool force = read_json_body(conn, &body) && body.get("force").is<bool>()
+			&& body.get("force").get<bool>();
+	if (!force && websystem_update_running()) {
+		send_error(conn, 409, "a software update is running; wait until it is done");
 		return 409;
 	}
 	// --no-block returns once systemd has the job, so the answer reaches the

@@ -66,6 +66,11 @@ In practice, no. The journalled filesystem tolerates it and SD cards have some
 protection of their own; QUniLators have been power-cycled hundreds of times without
 harm. A clean shutdown is still tidier.
 
+The exception is a software update. Debian installs its own updates in the
+background, usually soon after the board starts, and losing power in the middle
+can damage the installation. The web interface shows a notice on every page
+while an update is running; leave the board on until it is gone.
+
 ## How do I shut it down cleanly?
 
 Either of these shuts the BeagleBone down cleanly, and its power LED goes out

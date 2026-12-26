@@ -59,6 +59,7 @@
 #include "webupdate.hpp"
 #include "webcatalog.hpp"
 #include "webselftest.hpp"
+#include "websystem.hpp"
 
 // clients, guarded by clients_mutex; writes only from the broadcast thread
 static std::mutex clients_mutex;
@@ -92,6 +93,8 @@ static bool cur_powered = false;
 static std::string cur_held_by;
 // The standing notice, "" when there is none. See webevents.hpp.
 static std::string cur_notice;
+// Whether packages are being installed on the board. See websystem.hpp.
+static bool cur_updating = false;
 
 // a tri-state bus signal as JSON: true, false, or null for one nothing read
 static picojson::value signal_json(bus_signal_e s) {
@@ -123,6 +126,7 @@ static std::string state_json(void) {
 			picojson::value() : picojson::value(cur_held_by);
 	event["notice"] = cur_notice.empty() ?
 			picojson::value() : picojson::value(cur_notice);
+	event["updating"] = picojson::value(cur_updating);
 	return picojson::value(event).serialize();
 }
 
@@ -874,6 +878,19 @@ static void poll_hardware(void) {
 	queue_cv.notify_one();
 }
 
+// Publish the start and the end of a software update on the board.
+static void poll_updating(void) {
+	bool updating = websystem_update_running();
+	std::lock_guard<std::mutex> lock(state_mutex);
+	if (updating == cur_updating)
+		return;
+	cur_updating = updating;
+	picojson::object event;
+	event["t"] = picojson::value("state");
+	event["updating"] = picojson::value(updating);
+	enqueue(event);
+}
+
 // The poll cadence, in ms. It bounds the event rate of everything the machine
 // drives without announcing it, and the cost of the three polls themselves.
 static const unsigned POLL_MS = 100;
@@ -927,6 +944,7 @@ static void broadcast_loop(void) {
 			if (++metrics_divider >= METRICS_POLL_MS / POLL_MS) {
 				metrics_divider = 0;
 				poll_metrics();
+				poll_updating();
 			}
 			publish_config(false); // emit a config event when the modified flag flips
 			flush_journal();

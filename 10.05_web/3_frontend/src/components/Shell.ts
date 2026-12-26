@@ -246,6 +246,19 @@ function Notice({ text }: { text: string }) {
   </div>`;
 }
 
+/**
+ * A software update running on the board, which Debian also starts by itself.
+ * It stands as long as the update does: the board is slow until then, and
+ * switching it off can damage the installation.
+ */
+function Updating({ running }: { running: boolean }) {
+  if (!running) return null;
+  return html`<div class="notice-bar" role="status">
+    <span class="notice-text"><b>A software update is running on this QUniLator.</b> The machine
+      may run slower until it is done. Do not switch the power off.</span>
+  </div>`;
+}
+
 function Redirect({ to }: { to: string }) {
   const loc = useLocation();
   useEffect(() => {
@@ -271,6 +284,7 @@ export function App() {
     <div class="main">
       <${Topbar} title=${title} hw=${s.hw} settings=${s.settings} connected=${s.connected}
         update=${s.update} onUpdateClick=${() => guardedRoute(loc, '/system/update')} />
+      <${Updating} running=${s.updating} />
       <${Notice} text=${s.notice} />
       <main class="content">
         <${Router}>
