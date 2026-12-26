@@ -124,6 +124,7 @@ export function initEvents(): void {
       if (ev.switches) ev.switches.forEach((v: boolean, i: number) => (hw.dip[i] = v));
       if ('notice' in ev) store.notice = typeof ev.notice === 'string' ? ev.notice : '';
       if ('updating' in ev) store.updating = ev.updating === true;
+  if ('checking_updates' in ev) store.checkingUpdates = ev.checking_updates === true;
       if ('held_by' in ev) {
         const held = typeof ev.held_by === 'string' ? ev.held_by : '';
         // Whatever held the board was free to change the machine while it had

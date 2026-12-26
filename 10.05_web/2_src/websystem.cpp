@@ -463,6 +463,18 @@ bool websystem_update_running(void) {
 	return false;
 }
 
+// The package check is a separate oneshot unit. It can consume substantial
+// CPU without holding any of the dpkg installation locks.
+bool websystem_update_check_running(void) {
+    FILE *f = popen("systemctl is-active qunilator-update-check.service 2>/dev/null", "r");
+    if (!f) return false;
+    char status[32] = {};
+    bool active = fgets(status, sizeof status, f) &&
+                  (!strncmp(status, "active", 6) || !strncmp(status, "activating", 10));
+    pclose(f);
+    return active;
+}
+
 /*** /api/system/shutdown ***/
 
 // The package installs this on a board and nowhere else. A host build run on a
