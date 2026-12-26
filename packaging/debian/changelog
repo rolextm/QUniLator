@@ -1,3 +1,32 @@
+qbone (1.30.0~rc1-1) trixie; urgency=low
+
+  The GT40 vector display
+
+  1.30.0 adds the VT11, the vector display processor of DEC's GT40, with its
+  tube drawn in the browser. The web interface now also says when the board is
+  updating itself. On upgrade the BeagleBone's CPU stops using its idle states,
+  which shortens its response to the bus.
+
+  * VT11 / GT40. UniBone emulates the display processor, and a dashboard card
+    draws the VR14 or VR17 tube with its phosphor, full screen if wanted. The
+    mouse is the light pen. Lunar Lander and RT-11 for the GT40 run on a
+    PDP-11/05. The card is added in a configuration and is off otherwise.
+    Thanks to Alex for this contribution.
+  * Software updates in sight. Debian installs its own updates in the
+    background, which slows the board down. Every page now shows a notice while
+    that happens, and System › Shut down warns before it interrupts one.
+    POST /api/system/shutdown answers 409 meanwhile, unless forced.
+  * CPU idle states. The service keeps the CPU out of them, so a device
+    answers the bus without a wake-up delay.
+  * VT100. The terminal keeps its SET-UP settings in the browser, and lets go
+    of held keys when its window loses the keyboard.
+  * Page loading. A page could stay on "disconnected" until it was reloaded
+    when the board answered while it was still loading.
+  * Development kit. TI moved the PRU compiler, and `qunilator-devkit` fetches
+    it from its new address.
+
+ -- Hans Huebner <hans@huebner.org>  Sat, 26 Dec 2026 05:45:49 +0100
+
 qbone (1.29.0-1) trixie; urgency=low
 
   A DEC VT100 on the console
